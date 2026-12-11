@@ -24,12 +24,12 @@ export function construirHojaTurnosExtrasYConsolidado(
     sheet,
     logoId,
     'CONSOLIDADO POR TRABAJADOR Y CONTROL DE TURNOS EXTRAS',
-    `Personal con turnos: ${datos.consolidadoTrabajadores.length} trabajadores   ·   Turnos Extras acumulados: ${datos.kpis.turnosExtras} (${datos.kpis.turnosExtras * 12} horas extras)   ·   Horas Totales: ${datos.kpis.totalHoras} h`,
+    `Personal: ${datos.consolidadoTrabajadores.length} trabajadores   ·   Turnos Extras acumulados: ${datos.kpis.turnosExtras} (${datos.kpis.turnosExtras * 12} h)   ·   Horas extra sueltas: ${datos.kpis.horasExtraSueltas} h   ·   Horas de turnos: ${datos.kpis.totalHoras} h`,
     datos,
-    11,
+    12,
   )
 
-  const widths = [7, 28, 20, 16, 24, 15, 14, 14, 15, 14, 34]
+  const widths = [7, 28, 20, 16, 24, 15, 14, 14, 15, 14, 15, 34]
   widths.forEach((w, idx) => {
     sheet.getColumn(idx + 1).width = w
   })
@@ -46,7 +46,8 @@ export function construirHojaTurnosExtrasYConsolidado(
     'TURNOS EXTRAS',
     'TOTAL TURNOS',
     'HORAS NORM.',
-    'HORAS EXTRAS',
+    'H. TURNOS EXTRA',
+    'H. EXTRA SUELTAS',
     'FECHAS CON TURNO EXTRA',
   ]
   const hRow = sheet.getRow(headRowIdx)
@@ -58,8 +59,8 @@ export function construirHojaTurnosExtrasYConsolidado(
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.navyDark } }
     cell.alignment = {
       vertical: 'middle',
-      horizontal: idx >= 1 && idx <= 4 ? 'left' : idx === 10 ? 'left' : 'center',
-      indent: (idx >= 1 && idx <= 4) || idx === 10 ? 1 : 0,
+      horizontal: idx >= 1 && idx <= 4 ? 'left' : idx === 11 ? 'left' : 'center',
+      indent: (idx >= 1 && idx <= 4) || idx === 11 ? 1 : 0,
     }
     cell.border = { bottom: { style: 'medium', color: { argb: COLOR.goldAccent } } }
   })
@@ -67,7 +68,7 @@ export function construirHojaTurnosExtrasYConsolidado(
   sheet.pageSetup.printTitlesRow = `${headRowIdx}:${headRowIdx}`
 
   if (datos.consolidadoTrabajadores.length === 0) {
-    sheet.mergeCells('A7:K7')
+    sheet.mergeCells('A7:L7')
     const empty = sheet.getCell('A7')
     empty.value = 'Sin registros de turnos para consolidar en este periodo.'
     empty.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLOR.textMuted } }
@@ -94,6 +95,7 @@ export function construirHojaTurnosExtrasYConsolidado(
       { formula: `F${rIdx}+G${rIdx}`, result: item.totalTurnos },
       item.horasNormales,
       item.horasExtras,
+      item.horasExtraSueltas,
       item.detalleFechasExtra || '—',
     ]
 
@@ -111,11 +113,16 @@ export function construirHojaTurnosExtrasYConsolidado(
       }
       cell.alignment = {
         vertical: 'middle',
-        horizontal: (col >= 2 && col <= 5) || col === 11 ? 'left' : 'center',
-        indent: (col >= 2 && col <= 5) || col === 11 ? 1 : 0,
+        horizontal: (col >= 2 && col <= 5) || col === 12 ? 'left' : 'center',
+        indent: (col >= 2 && col <= 5) || col === 12 ? 1 : 0,
       }
 
       if (col === 9 || col === 10) cell.numFmt = '0" h"'
+      if (col === 11) cell.numFmt = '0.##" h"'
+      if (col === 11 && item.horasExtraSueltas > 0) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.extraBg } }
+        cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: COLOR.extraText } }
+      }
       if ((col === 7 || col === 10) && item.turnosExtras > 0) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.extraBg } }
         cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: COLOR.extraText } }
@@ -142,6 +149,7 @@ export function construirHojaTurnosExtrasYConsolidado(
     { col: 8, result: datos.kpis.totalTurnos, fmt: '0' },
     { col: 9, result: (datos.kpis.totalTurnos - datos.kpis.turnosExtras) * 12, fmt: '0" h"' },
     { col: 10, result: datos.kpis.turnosExtras * 12, fmt: '0" h"' },
+    { col: 11, result: datos.kpis.horasExtraSueltas, fmt: '0.##" h"' },
   ]
   for (const sc of sumCols) {
     const letra = colLetter(sc.col)
@@ -152,11 +160,11 @@ export function construirHojaTurnosExtrasYConsolidado(
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.navyDark } }
     cell.alignment = { vertical: 'middle', horizontal: 'center' }
   }
-  const cNote = rTot.getCell(11)
-  cNote.value = `${datos.kpis.totalHoras} horas operativas totales`
+  const cNote = rTot.getCell(12)
+  cNote.value = `${datos.kpis.totalHoras + datos.kpis.horasExtraSueltas} horas totales (turnos + horas extra sueltas)`
   cNote.font = { name: 'Calibri', size: 9, bold: true, color: { argb: COLOR.iceText } }
   cNote.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR.navyDark } }
   cNote.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 }
 
-  sheet.autoFilter = { from: `A${headRowIdx}`, to: `K${endDataRow}` }
+  sheet.autoFilter = { from: `A${headRowIdx}`, to: `L${endDataRow}` }
 }

@@ -137,7 +137,7 @@ src/
 └── components/               UI compartida (shadcn/ui + componentes del panel)
 ```
 
-* **Reglas de negocio:** crear, editar y la carga masiva usan las mismas funciones de `lib/reglas-turno.ts`.
+* **Reglas de negocio:** crear, editar, la carga masiva y la Programación por unidad (`lib/programacion-turnos.ts`) usan las mismas funciones de `lib/reglas-turno.ts`. Las horas extra sueltas (tabla `HoraExtra`) tienen sus reglas en `lib/horas-extra.ts`.
 * **Datos paginados:** Asistencias carga el mes visible (o un rango de hasta 93 días); el Historial pagina de 100 en 100 en el servidor.
 * **CI:** `.github/workflows/ci.yml` ejecuta lint, TypeScript, tests y build en cada push a `main`/`dev` y en cada pull request.
 * **Base de datos:** RLS activado en todas las tablas (la app usa el rol `postgres`, que no se ve afectado).

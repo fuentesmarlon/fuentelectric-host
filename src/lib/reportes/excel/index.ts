@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs'
 import type { DatosReporteExportacion } from '@/lib/reportes-exportacion'
 import { construirHojaProgramacion } from './hoja-programacion'
 import { construirHojaTurnosExtrasYConsolidado } from './hoja-extras'
+import { construirHojaHorasExtra } from './hoja-horas-extra'
 import { construirHojaDetalleTurnos } from './hoja-detalle'
 import { construirHojaHistorialAuditoria } from './hoja-auditoria'
 
@@ -19,6 +20,7 @@ export async function generarExcelReporte(datos: DatosReporteExportacion): Promi
   if (datos.tipoReporte !== 'auditoria') {
     construirHojaProgramacion(workbook, logoId, datos)
     construirHojaTurnosExtrasYConsolidado(workbook, logoId, datos)
+    construirHojaHorasExtra(workbook, logoId, datos)
     construirHojaDetalleTurnos(workbook, logoId, datos)
   }
 
