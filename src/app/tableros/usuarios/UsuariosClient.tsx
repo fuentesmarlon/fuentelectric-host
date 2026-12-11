@@ -79,6 +79,7 @@ const horarioConfig: Record<HorarioBase, string> = {
   [HorarioBase.DIURNO_07_19]: '07:00 – 19:00',
   [HorarioBase.DIURNO_08_20]: '08:00 – 20:00',
   [HorarioBase.DIURNO_09_21]: '09:00 – 21:00',
+  [HorarioBase.NOCTURNO_18_06]: '18:00 – 06:00',
   [HorarioBase.NOCTURNO_19_07]: '19:00 – 07:00',
   [HorarioBase.NOCTURNO_20_08]: '20:00 – 08:00',
   [HorarioBase.NOCTURNO_21_09]: '21:00 – 09:00',

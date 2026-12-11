@@ -3,6 +3,7 @@ export const HORARIO_LABELS: Record<string, string> = {
   DIURNO_07_19: '07:00 – 19:00',
   DIURNO_08_20: '08:00 – 20:00',
   DIURNO_09_21: '09:00 – 21:00',
+  NOCTURNO_18_06: '18:00 – 06:00',
   NOCTURNO_19_07: '19:00 – 07:00',
   NOCTURNO_20_08: '20:00 – 08:00',
   NOCTURNO_21_09: '21:00 – 09:00',
@@ -13,6 +14,7 @@ export const HORARIO_CORTO: Record<string, string> = {
   DIURNO_07_19: '07-19h',
   DIURNO_08_20: '08-20h',
   DIURNO_09_21: '09-21h',
+  NOCTURNO_18_06: '18-06h',
   NOCTURNO_19_07: '19-07h',
   NOCTURNO_20_08: '20-08h',
   NOCTURNO_21_09: '21-09h',
@@ -26,6 +28,7 @@ export const HORARIOS_DIURNOS = [
 ] as const
 
 export const HORARIOS_NOCTURNOS = [
+  'NOCTURNO_18_06',
   'NOCTURNO_19_07',
   'NOCTURNO_20_08',
   'NOCTURNO_21_09',
@@ -42,6 +45,7 @@ export const RANGO_HORARIO: Record<string, RangoHorarioInfo> = {
   DIURNO_07_19: { inicio: 7, fin: 19, tipo: 'DIURNO' },
   DIURNO_08_20: { inicio: 8, fin: 20, tipo: 'DIURNO' },
   DIURNO_09_21: { inicio: 9, fin: 21, tipo: 'DIURNO' },
+  NOCTURNO_18_06: { inicio: 18, fin: 30, tipo: 'NOCTURNO' },
   NOCTURNO_19_07: { inicio: 19, fin: 31, tipo: 'NOCTURNO' },
   NOCTURNO_20_08: { inicio: 20, fin: 32, tipo: 'NOCTURNO' },
   NOCTURNO_21_09: { inicio: 21, fin: 33, tipo: 'NOCTURNO' },
@@ -55,7 +59,9 @@ export function esHorarioValidoParaTipoTurno(tipoTurno: string, horario: string)
 
 /**
  * Verifica que dos turnos en distinta zona horaria (DIURNO vs NOCTURNO) en el mismo día
- * NO se traslapen en horario.
+ * NO se traslapen en horario. Se usa solo para la doble jornada de una MISMA persona
+ * (no puede entrar a su segundo turno antes de salir del primero). La unidad sí puede
+ * tener jornadas que se traslapen: eso se permite a propósito (ver lib/reglas-turno.ts).
  * Ejemplo:
  * - DIURNO_06_18 (termina 18:00) -> compatible con 19:00, 20:00 y 21:00
  * - DIURNO_07_19 (termina 19:00) -> compatible con 19:00, 20:00 y 21:00

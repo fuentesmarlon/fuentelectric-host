@@ -60,6 +60,7 @@ const horarioCorto: Record<string, string> = {
   DIURNO_07_19: '07-19h',
   DIURNO_08_20: '08-20h',
   DIURNO_09_21: '09-21h',
+  NOCTURNO_18_06: '18-06h',
   NOCTURNO_19_07: '19-07h',
   NOCTURNO_20_08: '20-08h',
   NOCTURNO_21_09: '21-09h',

@@ -151,7 +151,7 @@
   <thead><tr><th>Jornada</th><th>Horarios disponibles</th></tr></thead>
   <tbody>
     <tr><td>Diurna</td><td>06:00 – 18:00 · 07:00 – 19:00 · 08:00 – 20:00 · 09:00 – 21:00</td></tr>
-    <tr><td>Nocturna</td><td>19:00 – 07:00 · 20:00 – 08:00 · 21:00 – 09:00 (terminan al día siguiente)</td></tr>
+    <tr><td>Nocturna</td><td>18:00 – 06:00 · 19:00 – 07:00 · 20:00 – 08:00 · 21:00 – 09:00 (terminan al día siguiente)</td></tr>
   </tbody>
 </table>
 
@@ -161,7 +161,7 @@
   <tbody>
     <tr><td>R1</td><td>Un turno por jornada</td><td>Un trabajador no puede tener dos turnos de la misma jornada el mismo día.</td></tr>
     <tr><td>R2</td><td>Doble jornada</td><td>Un trabajador puede tener un turno diurno y uno nocturno el mismo día solo si <strong>uno de los dos está marcado como turno extra</strong> y los horarios no se cruzan. Ejemplo: 07:00–19:00 es compatible con 19:00–07:00, pero 09:00–21:00 no lo es con 19:00–07:00.</td></tr>
-    <tr><td>R3</td><td>Entrega de la unidad</td><td>Una unidad puede usarse en las dos jornadas del día, siempre que la jornada diurna termine antes o a la misma hora en que empieza la nocturna.</td></tr>
+    <tr><td>R3</td><td>Unidad en las dos jornadas</td><td>Una unidad puede usarse en las dos jornadas del día aunque los horarios se crucen (por ejemplo, día 08:00–20:00 y noche 18:00–06:00). El sistema no lo bloquea: así lo requiere la operación.</td></tr>
     <tr><td>R4</td><td>Cupo de la unidad</td><td>Cada jornada de una unidad admite hasta su capacidad (normalmente 3 personas). Para agregar más hay que marcar <span class="ui">Cupo extra</span>.</td></tr>
     <tr><td>R5</td><td>Solo registros activos</td><td>Solo se asignan trabajadores en estado <span class="etq ok">Personal (Activo)</span>, unidades <span class="etq ok">Disponible</span> y áreas <span class="etq ok">Activa</span>.</td></tr>
     <tr><td>R6</td><td>Puestos que no se asignan</td><td>Nunca se asignan turnos a personas con puesto <strong>Gerente General, Administrador, Administrativo Jr, Gerente Administrativo</strong> o <strong>Supervisor SISO</strong>. No aparecen en la lista ni en la plantilla de Excel.</td></tr>

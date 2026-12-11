@@ -129,7 +129,7 @@ src/
 │   ├── api/historial/        rutas de exportación PDF/Excel (solo permisos + respuesta)
 │   └── login/                acceso por contraseña (admin) y código OTP (trabajador)
 ├── lib/
-│   ├── reglas-turno.ts       reglas de negocio de turnos (cupo, doble jornada, entrega de unidad)
+│   ├── reglas-turno.ts       reglas de negocio de turnos (cupo y doble jornada)
 │   ├── sesion.ts · auth.ts   sesión y permisos (páginas / acciones y API)
 │   ├── turnos-consulta.ts    consultas de turnos y ventana de fechas paginada
 │   ├── reportes/{pdf,excel}/ generación de reportes, un módulo por sección/hoja

@@ -69,6 +69,10 @@ const horarioMap: Record<string, HorarioBase> = {
   '09:00 - 21:00': HorarioBase.DIURNO_09_21,
   '09:00 – 21:00': HorarioBase.DIURNO_09_21,
   '09-21': HorarioBase.DIURNO_09_21,
+  nocturno_18_06: HorarioBase.NOCTURNO_18_06,
+  '18:00 - 06:00': HorarioBase.NOCTURNO_18_06,
+  '18:00 – 06:00': HorarioBase.NOCTURNO_18_06,
+  '18-06': HorarioBase.NOCTURNO_18_06,
   nocturno_19_07: HorarioBase.NOCTURNO_19_07,
   '19:00 - 07:00': HorarioBase.NOCTURNO_19_07,
   '19:00 – 07:00': HorarioBase.NOCTURNO_19_07,
@@ -133,7 +137,7 @@ function parsearFechaExcel(valor: unknown): string | null {
  * - modoDuplicados: si el trabajador ya tiene turno en esa fecha y jornada,
  *   "omitir" lo deja como está y "sobrescribir" lo reemplaza con lo del archivo.
  * - permitirCupoExtraGlobal: trata todas las filas como si tuvieran "Cupo extra".
- * - Las reglas de turno (doble jornada, cupo, entrega de unidad) son las mismas que
+ * - Las reglas de turno (doble jornada y cupo) son las mismas que
  *   al crear un turno a mano; viven en lib/reglas-turno.ts.
  */
 export async function procesarBufferExcel(
@@ -468,7 +472,7 @@ export async function procesarBufferExcel(
         }
 
         // Reglas compartidas con crear/editar (lib/reglas-turno):
-        // doble jornada, entrega de la unidad entre jornadas y cupo por jornada.
+        // doble jornada de la persona y cupo por jornada de la unidad.
         const tfKey = `${item.asignadoId}_${item.fechaStr}`
         const vfKey = `${item.vehiculoId}_${item.fechaStr}`
         const vtKey = `${item.vehiculoId}_${item.fechaStr}_${item.tipoTurno}`
