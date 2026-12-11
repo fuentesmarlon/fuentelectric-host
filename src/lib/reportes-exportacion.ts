@@ -7,6 +7,7 @@ import path from 'node:path'
 import { addDays, differenceInCalendarDays, format, subMonths } from 'date-fns'
 import { prisma } from '@/lib/prisma'
 import { HORARIO_CORTO, HORARIO_LABELS } from '@/lib/horarios-turno'
+import { formatearDuracion, minutosAHoras, textoHorarioHoraExtra } from '@/lib/horas-extra'
 import {
   finDiaOperativo,
   formatearFechaHoraOperativa,
@@ -47,6 +48,8 @@ export type FilaConsolidadoTrabajador = {
   totalTurnos: number
   horasNormales: number
   horasExtras: number
+  /** Horas extra sueltas (tabla HoraExtra), en decimal: 1.5 = 1 h 30 min. */
+  horasExtraSueltas: number
   totalHoras: number
   extrasPorFecha: Record<string, number>
   detalleFechasExtra: string
@@ -69,6 +72,22 @@ export type TurnoDetalleExportacion = {
   esCupoExtra: boolean
   registradoPor: string
   comentario: string
+}
+
+export type HoraExtraExportacion = {
+  id: string
+  fechaIso: string
+  fechaFormateada: string
+  diaSemana: string
+  trabajador: string
+  unidad: string
+  area: string
+  horario: string
+  minutos: number
+  horas: number
+  duracion: string
+  motivo: string
+  registradoPor: string
 }
 
 export type SnapshotExportacion = {
@@ -98,6 +117,7 @@ export type DatosReporteExportacion = {
   totalesPorFecha: Record<string, number>
   consolidadoTrabajadores: FilaConsolidadoTrabajador[]
   turnosDetalle: TurnoDetalleExportacion[]
+  horasExtraDetalle: HoraExtraExportacion[]
   snapshots: SnapshotExportacion[]
   kpis: {
     totalTurnos: number
@@ -106,6 +126,9 @@ export type DatosReporteExportacion = {
     turnosExtras: number
     cuposExtras: number
     totalHoras: number
+    /** Horas extra sueltas del periodo, en decimal. totalHoras NO las incluye (solo turnos × 12). */
+    horasExtraSueltas: number
+    registrosHorasExtra: number
     unidadesActivas: number
     trabajadoresActivos: number
     totalSnapshots: number
@@ -259,6 +282,41 @@ export async function obtenerDatosExportacion(url: string): Promise<DatosReporte
           orderBy: [{ fecha: 'asc' }, { tipoTurno: 'asc' }],
         })
       : []
+
+  // 2b. Horas extra sueltas (HoraExtra): mismas fechas y filtros de trabajador, unidad y área.
+  // No tienen jornada ni son "turno extra", así que se omiten si se filtra por jornada o
+  // por "sin extras".
+  const incluirHorasExtra =
+    tipoReporte !== 'auditoria' && extraParam !== 'NO' && tipoTurnoParam !== 'DIURNO' && tipoTurnoParam !== 'NOCTURNO'
+  const whereHoraExtra: Record<string, unknown> = {}
+  if (whereTurno.fecha) whereHoraExtra.fecha = whereTurno.fecha
+  if (whereTurno.areaId) whereHoraExtra.areaId = whereTurno.areaId
+  if (whereTurno.vehiculoId) whereHoraExtra.vehiculoId = whereTurno.vehiculoId
+  if (whereTurno.asignadoId) whereHoraExtra.asignadoId = whereTurno.asignadoId
+  const rawHorasExtra =
+    incluirHorasExtra && 'horaExtra' in prisma
+      ? await prisma.horaExtra.findMany({ where: whereHoraExtra, orderBy: [{ fecha: 'asc' }, { asignadoNombre: 'asc' }] })
+      : []
+
+  const horasExtraDetalle: HoraExtraExportacion[] = rawHorasExtra.map((h) => {
+    const fechaIso = new Date(h.fecha).toISOString().slice(0, 10)
+    const infoFecha = obtenerInfoFechaIso(fechaIso)
+    return {
+      id: h.id,
+      fechaIso,
+      fechaFormateada: infoFecha.ddMmYyyy,
+      diaSemana: infoFecha.diaLargo,
+      trabajador: h.asignadoNombre,
+      unidad: h.vehiculoCodigo || 'SIN UNIDAD',
+      area: h.areaNombre || '—',
+      horario: textoHorarioHoraExtra(h.horaInicio, h.minutos) || '—',
+      minutos: h.minutos,
+      horas: minutosAHoras(h.minutos),
+      duracion: formatearDuracion(h.minutos),
+      motivo: h.motivo,
+      registradoPor: h.registradoPor,
+    }
+  })
 
   // 3. Normalizar Turnos Detalle
   const turnosDetalle: TurnoDetalleExportacion[] = rawTurnos.map((t) => {
@@ -477,6 +535,7 @@ export async function obtenerDatosExportacion(url: string): Promise<DatosReporte
     turnosExtras: number
     extrasPorFecha: Record<string, number>
     fechasExtraList: string[]
+    minutosExtraSueltos: number
   }
   const mapaTrabajadores = new Map<string, AcumTrabajador>()
 
@@ -493,6 +552,7 @@ export async function obtenerDatosExportacion(url: string): Promise<DatosReporte
         turnosExtras: 0,
         extrasPorFecha: {},
         fechasExtraList: [],
+        minutosExtraSueltos: 0,
       }
       mapaTrabajadores.set(key, item)
     }
@@ -507,11 +567,35 @@ export async function obtenerDatosExportacion(url: string): Promise<DatosReporte
     }
   }
 
+  // Horas extra sueltas: se suman a la persona (también si en el periodo no tuvo turnos)
+  for (const h of horasExtraDetalle) {
+    const key = h.trabajador.toUpperCase()
+    let item = mapaTrabajadores.get(key)
+    if (!item) {
+      item = {
+        trabajador: h.trabajador,
+        puesto: 'Operativo',
+        unidadesSet: new Set(),
+        areasSet: new Set(),
+        turnosNormales: 0,
+        turnosExtras: 0,
+        extrasPorFecha: {},
+        fechasExtraList: [],
+        minutosExtraSueltos: 0,
+      }
+      mapaTrabajadores.set(key, item)
+    }
+    if (h.unidad !== 'SIN UNIDAD') item.unidadesSet.add(h.unidad)
+    if (h.area !== '—') item.areasSet.add(h.area)
+    item.minutosExtraSueltos += h.minutos
+  }
+
   const consolidadoTrabajadores: FilaConsolidadoTrabajador[] = Array.from(mapaTrabajadores.values())
     .map((w) => {
       const totalTurnos = w.turnosNormales + w.turnosExtras
       const horasNormales = w.turnosNormales * 12
       const horasExtras = w.turnosExtras * 12
+      const horasExtraSueltas = minutosAHoras(w.minutosExtraSueltos)
       return {
         trabajador: w.trabajador,
         puesto: w.puesto,
@@ -522,13 +606,15 @@ export async function obtenerDatosExportacion(url: string): Promise<DatosReporte
         totalTurnos,
         horasNormales,
         horasExtras,
-        totalHoras: horasNormales + horasExtras,
+        horasExtraSueltas,
+        totalHoras: horasNormales + horasExtras + horasExtraSueltas,
         extrasPorFecha: w.extrasPorFecha,
         detalleFechasExtra: w.fechasExtraList.join(', '),
       }
     })
     .sort((a, b) => {
       if (b.turnosExtras !== a.turnosExtras) return b.turnosExtras - a.turnosExtras
+      if (b.horasExtraSueltas !== a.horasExtraSueltas) return b.horasExtraSueltas - a.horasExtraSueltas
       if (b.totalTurnos !== a.totalTurnos) return b.totalTurnos - a.totalTurnos
       return a.trabajador.localeCompare(b.trabajador, 'es', { sensitivity: 'base' })
     })
@@ -543,7 +629,7 @@ export async function obtenerDatosExportacion(url: string): Promise<DatosReporte
     nombreTrabajador: s.nombreTrabajador,
     areaTrabajo: s.areaTrabajo,
     vehiculoPlaca: s.vehiculoPlaca,
-    tipoTurno: s.tipoTurno === 'NOCTURNO' ? 'Nocturno' : s.tipoTurno === 'DIURNO' ? 'Diurno' : s.tipoTurno,
+    tipoTurno: s.tipoTurno === 'NOCTURNO' ? 'Nocturno' : s.tipoTurno === 'DIURNO' ? 'Diurno' : s.tipoTurno === 'HORAS_EXTRA' ? 'Horas extra' : s.tipoTurno,
     horario: HORARIO_LABELS[s.hora] ?? s.hora,
     esTurnoExtra: Boolean(s.esTurnoExtra),
     usuarioResponsable: s.usuarioResponsable,
@@ -575,6 +661,7 @@ export async function obtenerDatosExportacion(url: string): Promise<DatosReporte
     totalesPorFecha,
     consolidadoTrabajadores,
     turnosDetalle,
+    horasExtraDetalle,
     snapshots,
     kpis: {
       totalTurnos: turnosDetalle.length,
@@ -583,6 +670,8 @@ export async function obtenerDatosExportacion(url: string): Promise<DatosReporte
       turnosExtras,
       cuposExtras,
       totalHoras: turnosDetalle.length * 12,
+      horasExtraSueltas: minutosAHoras(horasExtraDetalle.reduce((s, h) => s + h.minutos, 0)),
+      registrosHorasExtra: horasExtraDetalle.length,
       unidadesActivas: unidadesSet.size,
       trabajadoresActivos: trabajadoresSet.size,
       totalSnapshots: snapshots.length,

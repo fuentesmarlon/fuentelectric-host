@@ -13,7 +13,9 @@ export function renderizarAuditoriaPdf(
   contentW: number,
   startY: number,
 ) {
-  const numSec = datos.tipoReporte === 'auditoria' ? '1.' : '3.'
+  // 1. si el reporte es solo de auditoría; si no, va después de la matriz, el consolidado
+  // y (cuando hay registros) la sección de horas extra.
+  const numSec = datos.tipoReporte === 'auditoria' ? '1.' : datos.horasExtraDetalle.length > 0 ? '4.' : '3.'
   const cursorY = dibujarTituloSeccion(
     doc,
     `${numSec} BITÁCORA DE AUDITORÍA Y TRAZABILIDAD DE MOVIMIENTOS`,

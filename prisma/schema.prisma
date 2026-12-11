@@ -112,6 +112,7 @@ model Trabajador {
   vehiculo   Vehiculo? @relation(fields: [vehiculoId], references: [id], onDelete: SetNull)
 
   turnosAsignados TurnoDiario[] @relation("TurnosAsignados")
+  horasExtra      HoraExtra[]
 }
 
 model Area {
@@ -119,6 +120,7 @@ model Area {
   nombre String        @unique
   estado EstadoArea    @default(Activo)
   turnos TurnoDiario[]
+  horasExtra HoraExtra[]
 }
 
 model Vehiculo {
@@ -130,6 +132,7 @@ model Vehiculo {
   turnos     TurnoDiario[]
 
   trabajadoresAsignados Trabajador[]
+  horasExtra            HoraExtra[]
 
   // Datos de identificación y documentos (placa, marca, seguro…). Es opcional: las unidades
   // registradas antes de existir la ficha no la tienen hasta que alguien la llena.
@@ -214,6 +217,41 @@ model TurnoDiario {
   @@index([fecha])
   @@index([vehiculoId, fecha])
   @@index([asignadoId])
+}
+
+// Horas extra sueltas: tiempo adicional a un turno (ej. 2 h por un trabajo urgente al salir).
+// No es lo mismo que el "turno extra" completo (TurnoDiario.esTurnoExtra), que sigue igual.
+// - fecha: el día al que se cargan las horas, a las 12:00 UTC como TurnoDiario.fecha.
+// - minutos: duración (de 15 en 15, de 15 min a 12 h); se guarda en minutos para no usar decimales.
+// - horaInicio: opcional, "HH:MM"; si viene, se valida que no se cruce con sus turnos.
+// - asignadoNombre, vehiculoCodigo y areaNombre copian el nombre al guardar (como en TurnoDiario).
+// Reglas en src/lib/horas-extra.ts.
+model HoraExtra {
+  id String @id @default(cuid())
+
+  asignadoId     String?
+  asignado       Trabajador? @relation(fields: [asignadoId], references: [id], onDelete: SetNull)
+  asignadoNombre String
+
+  fecha      DateTime
+  minutos    Int
+  horaInicio String?
+
+  vehiculoId     String?
+  vehiculo       Vehiculo? @relation(fields: [vehiculoId], references: [id], onDelete: SetNull)
+  vehiculoCodigo String?
+
+  areaId     String?
+  area       Area?   @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  areaNombre String?
+
+  motivo        String
+  registradoPor String
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  @@index([fecha])
+  @@index([asignadoId, fecha])
 }
 
 // Historial de auditoría: una fila cada vez que alguien crea, edita o elimina un turno.

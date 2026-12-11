@@ -5,7 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Popover, Tooltip } from 'radix-ui'
-import { Bell, CalendarDays, CheckCircle2, ChevronDown, ChevronsLeft, ChevronsRight, History, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, Truck, Users } from 'lucide-react'
+import { Bell, CalendarDays, CalendarRange, CheckCircle2, Timer, ChevronDown, ChevronsLeft, ChevronsRight, History, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, Truck, Users } from 'lucide-react'
 import { ETIQUETA_ROL, esAdministrador, esSuperadmin, type Rol } from '@/lib/roles'
 import { logout } from '@/app/tableros/actions'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,9 @@ import { FeedbackProvider, useDashboardFeedback } from './feedback'
 // acceso: quién ve cada opción del menú (las páginas además lo vuelven a comprobar en el servidor)
 const navItems = [
   { href: '/tableros', label: 'Dashboard', icon: LayoutDashboard, acceso: 'todos' },
+  { href: '/tableros/programacion', label: 'Programación por unidad', icon: CalendarRange, acceso: 'admin' },
   { href: '/tableros/asistencias', label: 'Asignación de turnos', icon: CalendarDays, acceso: 'admin' },
+  { href: '/tableros/horas-extra', label: 'Horas extra', icon: Timer, acceso: 'admin' },
   { href: '/tableros/usuarios', label: 'Trabajadores', icon: Users, acceso: 'admin' },
   { href: '/tableros/areas', label: 'Áreas operativas', icon: MapPin, acceso: 'admin' },
   { href: '/tableros/vehiculos', label: 'Vehículos', icon: Truck, acceso: 'admin' },
