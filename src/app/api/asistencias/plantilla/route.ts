@@ -136,6 +136,7 @@ export async function GET() {
     { codigo: 'DIURNO_07_19', desc: '07:00 – 19:00' },
     { codigo: 'DIURNO_08_20', desc: '08:00 – 20:00' },
     { codigo: 'DIURNO_09_21', desc: '09:00 – 21:00' },
+    { codigo: 'NOCTURNO_18_06', desc: '18:00 – 06:00' },
     { codigo: 'NOCTURNO_19_07', desc: '19:00 – 07:00' },
     { codigo: 'NOCTURNO_20_08', desc: '20:00 – 08:00' },
     { codigo: 'NOCTURNO_21_09', desc: '21:00 – 09:00' },

@@ -319,7 +319,7 @@ test('Reportes y tablero usan la hora de Guatemala para días y horas', () => {
   assert.equal(fv.formatearIsoCorto('2026-11-04'), '04/11/2026')
 })
 
-test('Reglas de turno compartidas: doble jornada, entrega de unidad y cupo', () => {
+test('Reglas de turno compartidas: doble jornada y cupo; la unidad puede traslapar jornadas', () => {
   const { validarConflictosDelDia, validarCatalogosTurno } = loadModule('src/lib/reglas-turno.ts')
   const base = {
     asignadoId: 'w1', nombreTrabajador: 'Ana', vehiculoId: 'v1', codigoVehiculo: 'A-111', cupoVehiculo: 2,
@@ -336,9 +336,14 @@ test('Reglas de turno compartidas: doble jornada, entrega de unidad y cupo', () 
   assert.equal(validarConflictosDelDia(base, [diurnoAna(true)]), null)
   // Traslape del trabajador (07-19 vs 19-07 sí es compatible; 08-20 vs 19-07 no)
   assert.match(validarConflictosDelDia({ ...base, horario: 'NOCTURNO_19_07', esTurnoExtra: true }, [{ ...diurnoAna(false), horario: 'DIURNO_08_20' }]), /se traslapa/)
-  // Entrega de unidad
+  // La unidad SÍ puede tener una jornada que empiece antes de que termine la otra
+  // (día 09:00–21:00 y noche 20:00–08:00, o día 08:00–20:00 y noche 18:00–06:00)
   const unidadDiurna = { asignadoId: 'w2', vehiculoId: 'v1', tipoTurno: 'DIURNO', horario: 'DIURNO_09_21', esTurnoExtra: false }
-  assert.match(validarConflictosDelDia(base, [unidadDiurna]), /traslapan las horas de entrega/)
+  assert.equal(validarConflictosDelDia(base, [unidadDiurna]), null)
+  assert.equal(validarConflictosDelDia({ ...base, horario: 'NOCTURNO_18_06' }, [{ ...unidadDiurna, horario: 'DIURNO_08_20' }]), null)
+  // Pero la MISMA persona no puede entrar a las 18:00 si sale a las 20:00
+  assert.match(validarConflictosDelDia({ ...base, horario: 'NOCTURNO_18_06', esTurnoExtra: true }, [{ ...diurnoAna(false), horario: 'DIURNO_08_20' }]), /se traslapa/)
+  assert.equal(validarConflictosDelDia({ ...base, horario: 'NOCTURNO_18_06', esTurnoExtra: true }, [{ ...diurnoAna(false), horario: 'DIURNO_06_18' }]), null)
   // Cupo por jornada
   const ocupante = (id) => ({ asignadoId: id, vehiculoId: 'v1', tipoTurno: 'NOCTURNO', horario: 'NOCTURNO_20_08', esTurnoExtra: false })
   assert.match(validarConflictosDelDia(base, [ocupante('w2'), ocupante('w3')]), /capacidad máxima de 2.*Cupo extra/)

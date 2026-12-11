@@ -74,9 +74,12 @@ export type TurnoPropuesto = {
  * Reglas:
  *  1. Un trabajador no puede tener dos turnos de la misma jornada el mismo día.
  *  2. Doble jornada (diurno + nocturno) solo si uno de los dos es "turno extra"
- *     y los horarios no se traslapan.
- *  3. La unidad no puede tener jornadas cuyos horarios se traslapen.
- *  4. Cupo de la unidad por jornada, salvo que se marque "Cupo extra".
+ *     y los horarios no se traslapan (la persona no puede estar en dos turnos a la vez).
+ *  3. Cupo de la unidad por jornada, salvo que se marque "Cupo extra".
+ *
+ * La unidad SÍ puede tener una jornada que empiece antes de que termine la otra
+ * (por ejemplo, día 08:00–20:00 y noche 18:00–06:00): la operación lo necesita así,
+ * por eso ya no se valida la entrega de la unidad entre jornadas.
  */
 export function validarConflictosDelDia(turno: TurnoPropuesto, turnosMismoDia: TurnoDelDia[]): string | null {
   const jornada = nombreJornada(turno.tipoTurno)
@@ -97,16 +100,9 @@ export function validarConflictosDelDia(turno: TurnoPropuesto, turnosMismoDia: T
     }
   }
 
-  // 3. Entrega de la unidad entre jornadas
   const deLaUnidad = turnosMismoDia.filter((t) => t.vehiculoId === turno.vehiculoId)
-  const traslape = deLaUnidad.find(
-    (t) => t.tipoTurno !== turno.tipoTurno && !horariosCompatiblesEnMismoDia(turno.horario, t.horario),
-  )
-  if (traslape) {
-    return `La unidad ${turno.codigoVehiculo} tiene asignado el horario ${obtenerEtiquetaHorario(traslape.horario)} en ese día, por lo que no está disponible para el horario ${obtenerEtiquetaHorario(turno.horario)} (se traslapan las horas de entrega).`
-  }
 
-  // 4. Cupo por jornada
+  // 3. Cupo por jornada
   const ocupantes = deLaUnidad.filter((t) => t.tipoTurno === turno.tipoTurno).length
   if (ocupantes >= turno.cupoVehiculo && !turno.esCupoExtra) {
     return `El vehículo ${turno.codigoVehiculo} ya alcanzó su capacidad máxima de ${turno.cupoVehiculo} personas en el turno ${jornada}. Activa la opción de "Cupo extra en vehículo" si necesitas agregar más personal.`

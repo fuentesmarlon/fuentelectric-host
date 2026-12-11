@@ -177,7 +177,7 @@ test('A valid attendance still writes its audit snapshot in the same transaction
   assert.deepEqual(invalidated, ['/tableros', '/tableros/asistencias', '/tableros/historial'])
 })
 
-test('Vehicle handoff schedules, worker extra night shift, and extra passenger capacity work accurately', async () => {
+test('Vehicle shifts may overlap, worker extra night shift, and extra passenger capacity work accurately', async () => {
   const created = []
   let existingShifts = []
 
@@ -197,34 +197,24 @@ test('Vehicle handoff schedules, worker extra night shift, and extra passenger c
 
   const { crearAsistencia } = load('src/app/tableros/asistencias/actions.ts')
 
-  // 1. Vehicle full (3/3) in DIURNO_08_20:
-  // - Cannot take NOCTURNO_19_07 (overlap with 20:00 exit)
-  // - CAN take NOCTURNO_20_08 and NOCTURNO_21_09 with another worker!
+  // 1. Vehicle full (3/3) in DIURNO_08_20: the unit may overlap shifts on purpose,
+  // so the night crew can start at 18:00, 19:00 or 20:00 even if the day crew leaves at 20:00.
   existingShifts = [
     { id: 's1', asignadoId: 'other-1', vehiculoId: 'vehicle-test', tipoTurno: 'DIURNO', horario: 'DIURNO_08_20', esTurnoExtra: false },
     { id: 's2', asignadoId: 'other-2', vehiculoId: 'vehicle-test', tipoTurno: 'DIURNO', horario: 'DIURNO_08_20', esTurnoExtra: false },
     { id: 's3', asignadoId: 'other-3', vehiculoId: 'vehicle-test', tipoTurno: 'DIURNO', horario: 'DIURNO_08_20', esTurnoExtra: false },
   ]
 
-  assert.match(
-    await crearAsistencia(null, form({ ...validShift, tipoTurno: 'NOCTURNO', horario: 'NOCTURNO_19_07' })),
-    /traslapan/,
-  )
-  assert.equal(
-    await crearAsistencia(null, form({ ...validShift, tipoTurno: 'NOCTURNO', horario: 'NOCTURNO_20_08' })),
-    null,
-  )
+  for (const horario of ['NOCTURNO_18_06', 'NOCTURNO_19_07', 'NOCTURNO_20_08']) {
+    assert.equal(await crearAsistencia(null, form({ ...validShift, tipoTurno: 'NOCTURNO', horario })), null)
+  }
 
-  // 2. Vehicle in DIURNO_09_21: only NOCTURNO_21_09 is compatible
+  // 2. Vehicle in DIURNO_09_21: any night schedule is accepted too
   existingShifts = [
     { id: 's1', asignadoId: 'other-1', vehiculoId: 'vehicle-test', tipoTurno: 'DIURNO', horario: 'DIURNO_09_21', esTurnoExtra: false },
   ]
-  assert.match(
-    await crearAsistencia(null, form({ ...validShift, tipoTurno: 'NOCTURNO', horario: 'NOCTURNO_20_08' })),
-    /traslapan/,
-  )
   assert.equal(
-    await crearAsistencia(null, form({ ...validShift, tipoTurno: 'NOCTURNO', horario: 'NOCTURNO_21_09' })),
+    await crearAsistencia(null, form({ ...validShift, tipoTurno: 'NOCTURNO', horario: 'NOCTURNO_20_08' })),
     null,
   )
 

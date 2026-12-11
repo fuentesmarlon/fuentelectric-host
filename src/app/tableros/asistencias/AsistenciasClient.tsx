@@ -172,14 +172,6 @@ export default function AsistenciasClient({ turnos, trabajadores, vehiculos, are
     )
   }, [turnosEnFechaForm, asignadoIdForm, fechaForm, tipoTurno])
 
-  // Turnos del vehículo seleccionado en la OTRA zona horaria del mismo día (para validar entrega de unidad)
-  const turnosVehiculoOtraZona = useMemo(() => {
-    if (!vehiculoIdForm || !fechaForm || !tipoTurno) return []
-    return turnosEnFechaForm.filter(
-      (t) => t.vehiculoId === vehiculoIdForm && t.tipoTurno !== tipoTurno,
-    )
-  }, [turnosEnFechaForm, vehiculoIdForm, fechaForm, tipoTurno])
-
   // Ocupación por vehículo en la fecha y zona horaria seleccionada (diurno y nocturno independientes)
   const ocupacionPorVehiculoEnJornada = useMemo(() => {
     const mapa = new Map<string, number>()
@@ -205,7 +197,8 @@ export default function AsistenciasClient({ turnos, trabajadores, vehiculos, are
     Boolean(vehiculoSeleccionadoObj && fechaForm && tipoTurno) &&
     ocupantesVehiculoSeleccionado >= cupoBaseVehiculo
 
-  // Verifica si un horario candidato es compatible con el otro turno del trabajador y del vehículo en ese día
+  // Verifica si un horario candidato es compatible con el otro turno del trabajador ese día.
+  // La unidad no se revisa: puede tener jornadas que se traslapen (ver lib/reglas-turno.ts).
   const evaluarDisponibilidadHorario = (horarioCandidato: string) => {
     if (
       otroTurnoTrabajadorEnDia &&
@@ -214,15 +207,6 @@ export default function AsistenciasClient({ turnos, trabajadores, vehiculos, are
       return {
         disponible: false,
         motivo: `Traslapa con salida trabajador (${HORARIO_LABELS[otroTurnoTrabajadorEnDia.horario]})`,
-      }
-    }
-    const conflictoVeh = turnosVehiculoOtraZona.find(
-      (tv) => !horariosCompatiblesEnMismoDia(horarioCandidato, tv.horario),
-    )
-    if (conflictoVeh) {
-      return {
-        disponible: false,
-        motivo: `Unidad ocupada en ${HORARIO_LABELS[conflictoVeh.horario]}`,
       }
     }
     return { disponible: true, motivo: '' }
@@ -551,7 +535,7 @@ export default function AsistenciasClient({ turnos, trabajadores, vehiculos, are
                 </div>
               </div>
 
-              {/* Avisos según lo elegido (cupo lleno, doble jornada, entrega de unidad…).
+              {/* Avisos según lo elegido (cupo lleno, doble jornada…).
                   Son solo ayuda: la validación que cuenta es la del servidor (lib/reglas-turno.ts). */}
               {trabajadorYaTieneMismoTurno && (
                 <div className="sm:col-span-2 xl:col-span-4">
