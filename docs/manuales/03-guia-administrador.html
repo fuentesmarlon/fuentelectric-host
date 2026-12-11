@@ -98,7 +98,23 @@
   <li>La campana <span class="ico">🔔</span> muestra los cambios que usted ha guardado durante la sesión.</li>
 </ul>
 
-<h2 id="asignar" class="salto"><span class="num">4.</span> Asignar un turno</h2>
+<h2 id="programacion" class="salto"><span class="num">4.</span> Programación por unidad (la forma rápida)</h2>
+<div class="tarea">
+<h3>Programar los turnos como en el Excel</h3>
+<p class="objetivo">Objetivo: marcar en pocos minutos qué días trabaja cada persona, agrupadas por su unidad fija.</p>
+<ol class="pasos">
+  <li>Abra <strong>Programación por unidad</strong>. Se muestra la <strong>semana actual</strong> (lunes a domingo). Para ver otras fechas, elija <span class="ui">Desde</span> y <span class="ui">Hasta</span> en el calendario y pulse <span class="ui">Ver días</span> (hasta 31 días), use los atajos <span class="ui">Esta semana</span>, <span class="ui">Esta quincena</span> o <span class="ui">Este mes</span>, o las flechas para avanzar o retroceder el mismo número de días.</li>
+  <li>Cada unidad es un bloque con su personal fijo. Revise el <span class="ui">Área</span> de la unidad (se sugiere la última usada) y el <span class="ui">Horario</span> de cada persona (por defecto, su horario establecido).</li>
+  <li>Haga clic en un día para cambiar entre <strong>12</strong> (trabaja) y <strong>D</strong> (descansa). Para marcar varios seguidos, mantenga presionado y arrastre.</li>
+  <li>Para una rotación, pulse <span class="ico">⟳</span> junto al nombre: por ejemplo <em>trabaja 4, descansa 2</em> a partir de un día.</li>
+  <li>Para un suplente o alguien sin unidad fija: <span class="ui">Agregar persona</span> en el bloque de la unidad.</li>
+  <li>La fila gris de cada unidad cuenta cuántas personas hay por día (y por noche); en rojo si pasa del cupo.</li>
+  <li>Pulse <span class="ui">Guardar programación</span>. Si algún día no cumple las reglas, <strong>no se guarda nada</strong> y esas celdas quedan en rojo con el motivo.</li>
+</ol>
+<p>Se aplican las mismas reglas que al crear un turno uno por uno: una jornada por persona y día, cupo de la unidad (se puede autorizar <em>cupo extra</em> al guardar), personal y unidad disponibles, y no se cambian días pasados. Para quitar un turno, márquelo como <strong>D</strong>. Los turnos extra (doble jornada) se siguen registrando desde <strong>Asignación de turnos</strong>.</p>
+</div>
+
+<h2 id="asignar" class="salto"><span class="num">4.1</span> Asignar un turno</h2>
 <div class="tarea">
 <h3>Registrar un turno nuevo</h3>
 <p class="objetivo">Objetivo: que un trabajador quede programado en una unidad, área y horario.</p>
@@ -125,6 +141,19 @@
 
 <h3>Quién aparece en la lista de trabajadores</h3>
 <p>Solo el personal en estado <span class="etq ok">Personal (Activo)</span>. No aparecen las personas en vacaciones, incapacidad o dadas de baja, ni las de puestos de gerencia y administración (Gerente General, Administrador, Administrativo Jr, Gerente Administrativo y Supervisor SISO). Del mismo modo, solo aparecen unidades <span class="etq ok">Disponible</span> y áreas activas.</p>
+
+<h2 id="horas-extra" class="salto"><span class="num">4.2</span> Horas extra</h2>
+<div class="tarea">
+<h3>Registrar horas extra sueltas</h3>
+<p class="objetivo">Para el tiempo adicional a un turno (1, 2, 3… hasta 12 horas), por ejemplo cuando la unidad ya salió de su turno y le toca un trabajo urgente. El <strong>turno extra completo</strong> de 12 h se sigue registrando en <strong>Asignación de turnos</strong> con «¿Es turno extra?».</p>
+<ol class="pasos">
+  <li>Abra <strong>Horas extra</strong> y pulse <span class="ui">Registrar horas extra</span>.</li>
+  <li>Elija el <span class="ui">Trabajador</span> y la <span class="ui">Fecha</span>. La unidad y el área se proponen solas (las de su turno de ese día o su unidad fija); puede cambiarlas.</li>
+  <li>Indique la <span class="ui">Duración</span> (horas y minutos, de 15 en 15). La <span class="ui">Hora de inicio</span> es opcional; si tiene turno ese día, el enlace «Empezar al terminar su turno» la llena.</li>
+  <li>Escriba el <span class="ui">Motivo</span> (obligatorio) y pulse <span class="ui">Guardar</span>.</li>
+</ol>
+<p>Reglas: de 15 min a 12 h por registro y no más de 12 h de horas extra por persona en un día; si se indica la hora de inicio, no pueden cruzarse con sus turnos ni con otras horas extra suyas. Se pueden registrar, editar o eliminar de hasta 31 días atrás o adelante; los más antiguos quedan <em>Cerrados</em>. Cada cambio queda en el historial de auditoría. En <strong>Programación por unidad</strong> el día aparece con una etiqueta naranja (por ejemplo <em>+2h</em>), y los reportes de Historial las suman en el consolidado y en la hoja/sección <em>Horas extra</em>.</p>
+</div>
 
 <h2 id="consultar" class="salto"><span class="num">5.</span> Consultar y corregir turnos</h2>
 <p>Debajo del formulario están los turnos registrados, en <span class="ui">Vista Calendario</span> o <span class="ui">Vista Tabla</span>.</p>

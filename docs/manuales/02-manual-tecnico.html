@@ -124,6 +124,8 @@
 │   ├── not-found.tsx           Página 404
 │   ├── tableros/               Panel (requiere sesión)
 │   │   ├── page.tsx            Dashboard
+│   │   ├── programacion/       Programación por unidad (cuadrícula tipo Excel)
+│   │   ├── horas-extra/        Horas extra sueltas (registro, lista y totales)
 │   │   ├── asistencias/        Asignación de turnos, calendario, carga masiva
 │   │   ├── usuarios/           Trabajadores
 │   │   ├── areas/  vehiculos/  Catálogos
@@ -139,6 +141,8 @@
 │   ├── sesion.ts · auth.ts     Sesión y permisos
 │   ├── form-validation.ts      Lectura de formularios y fechas (hora de Guatemala)
 │   ├── carga-masiva.ts         Lectura y validación del Excel
+│   ├── programacion-turnos.ts  Periodos y validación de la Programación por unidad
+│   ├── horas-extra.ts          Reglas de las horas extra sueltas
 │   ├── reportes-exportacion.ts Datos de los reportes
 │   └── reportes/{pdf,excel}/   Dibujo de cada sección del reporte
 └── components/                 Componentes compartidos y del panel
@@ -161,7 +165,8 @@ docs/manuales/                  Esta documentación</code></pre>
     <tr><td><code>Vehiculo</code></td><td>Unidades: código único, tipo (<code>CARRO</code>/<code>CAMION</code>), capacidad (<code>noPersonas</code>) y estado.</td></tr>
     <tr><td><code>FichaVehiculo</code></td><td>Ficha técnica de una unidad, unida a <code>Vehiculo</code> por <code>vehiculoId</code> (llave foránea única: una ficha por unidad; se borra en cascada con el vehículo). Placa y número de chasis únicos y en mayúsculas; marca, modelo/línea, año, color, motor, combustible, cilindrada, kilometraje, tarjeta de circulación, aseguradora, póliza, vencimiento del seguro, fecha de adquisición y observaciones. Todo opcional.</td></tr>
     <tr><td><code>TurnoDiario</code></td><td>Un turno. Guarda la relación con trabajador, área y vehículo y además una copia de sus nombres. Único por trabajador + fecha + jornada.</td></tr>
-    <tr><td><code>SnapshotTurno</code></td><td>Auditoría en texto, sin relaciones: sobrevive aunque el turno se borre.</td></tr>
+    <tr><td><code>HoraExtra</code></td><td>Horas extra sueltas (no el turno extra completo): trabajador, fecha (12:00 UTC como los turnos), <code>minutos</code> (15 a 720, de 15 en 15), <code>horaInicio</code> opcional (<code>HH:MM</code>), unidad y área opcionales, motivo y quién lo registró. Llaves foráneas a <code>Trabajador</code>, <code>Vehiculo</code> y <code>Area</code> con <code>SET NULL</code> y copia de los nombres. Reglas en <code>lib/horas-extra.ts</code>.</td></tr>
+    <tr><td><code>SnapshotTurno</code></td><td>Auditoría en texto, sin relaciones: sobrevive aunque el turno se borre. Las horas extra se registran con <code>tipoTurno = HORAS_EXTRA</code>.</td></tr>
   </tbody>
 </table>
 <div class="importante"><p><strong>Fechas de turno:</strong> la columna <code>fecha</code> se guarda a las <strong>12:00 UTC</strong> del día (06:00 en Guatemala), así el día nunca cambia al convertir zonas horarias. Para buscar turnos de un día use <code>rangoFechaTurno()</code> de <code>lib/form-validation.ts</code>; no arme las fechas a mano.</p></div>
@@ -303,7 +308,7 @@ pnpm db:migrate</code></pre></li>
     <tr><td>Que otro puesto no reciba turnos</td><td>Agréguelo a la lista de <code>src/lib/puestos-no-asignables.ts</code>. No necesita migración.</td></tr>
     <tr><td>Un horario nuevo (ej. 05:00–17:00)</td><td>Agregue el valor a <code>enum HorarioBase</code> en el esquema y cree la migración; luego agréguelo en <code>src/lib/horarios-turno.ts</code> (etiqueta y rango) y en el mapa de <code>src/lib/carga-masiva.ts</code>.</td></tr>
     <tr><td>Agregar o quitar un estado de vehículo</td><td>Cámbielo en <code>enum EstadoVehiculo</code> (con migración) y en <code>src/lib/estados-vehiculo.ts</code>. TypeScript avisa si no coinciden.</td></tr>
-    <tr><td>Cambiar una regla de turno</td><td>Solo en <code>src/lib/reglas-turno.ts</code>: la usan el formulario, la edición y la carga masiva. Agregue o ajuste su prueba en <code>tests/</code>.</td></tr>
+    <tr><td>Cambiar una regla de turno</td><td>Solo en <code>src/lib/reglas-turno.ts</code>: la usan el formulario, la edición, la carga masiva y la Programación por unidad. Agregue o ajuste su prueba en <code>tests/</code>.</td></tr>
     <tr><td>Cambiar textos de una pantalla</td><td>En el <code>*Client.tsx</code> de la sección.</td></tr>
     <tr><td>Cambiar colores del panel</td><td>Variables al inicio de <code>src/app/tableros/dashboard.css</code>.</td></tr>
     <tr><td>Cambiar el diseño de un reporte</td><td>Datos: <code>src/lib/reportes-exportacion.ts</code>. Dibujo: <code>src/lib/reportes/pdf/</code> o <code>src/lib/reportes/excel/</code>.</td></tr>

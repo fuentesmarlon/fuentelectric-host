@@ -18,7 +18,7 @@ export function renderizarConsolidadoTrabajadoresPdf(
   const cursorY = dibujarTituloSeccion(
     doc,
     '2. CONSOLIDADO DE TURNOS, HORAS Y EXTRAS POR TRABAJADOR',
-    `${datos.consolidadoTrabajadores.length} trabajadores activos  ·  ${datos.kpis.turnosExtras} turnos extras acumulados`,
+    `${datos.consolidadoTrabajadores.length} trabajadores  ·  ${datos.kpis.turnosExtras} turnos extras acumulados  ·  ${datos.kpis.horasExtraSueltas} h extra sueltas`,
     marginX,
     contentW,
     startY,
@@ -31,6 +31,7 @@ export function renderizarConsolidadoTrabajadoresPdf(
     pdfSafe(w.areas),
     String(w.turnosNormales),
     String(w.turnosExtras),
+    w.horasExtraSueltas > 0 ? `${w.horasExtraSueltas} h` : '-',
     String(w.totalTurnos),
     `${w.totalHoras} h`,
     pdfSafe(w.detalleFechasExtra || '-'),
@@ -38,7 +39,7 @@ export function renderizarConsolidadoTrabajadoresPdf(
 
   autoTable(doc, {
     startY: cursorY,
-    head: [['N°', 'Trabajador', 'Unidades', 'Área Operativa', 'Normales', 'Extras', 'Total Turnos', 'Total Horas', 'Fechas con Turno Extra']],
+    head: [['N°', 'Trabajador', 'Unidades', 'Área Operativa', 'Normales', 'Turnos Extra', 'Horas Extra', 'Total Turnos', 'Total Horas', 'Fechas con Turno Extra']],
     body,
     margin: { left: marginX, right: marginX, top: 42, bottom: 28 },
     styles: {
@@ -59,22 +60,23 @@ export function renderizarConsolidadoTrabajadoresPdf(
     alternateRowStyles: { fillColor: PALETA.zebraBg },
     columnStyles: {
       0: { cellWidth: 24, halign: 'center' },
-      1: { cellWidth: 138, fontStyle: 'bold' },
+      1: { cellWidth: 122, fontStyle: 'bold' },
       2: { cellWidth: 68, halign: 'center' },
-      3: { cellWidth: 118 },
+      3: { cellWidth: 100 },
       4: { cellWidth: 48, halign: 'center' },
-      5: { cellWidth: 44, halign: 'center', fontStyle: 'bold' },
-      6: { cellWidth: 58, halign: 'center', fontStyle: 'bold' },
-      7: { cellWidth: 58, halign: 'center', fontStyle: 'bold' },
-      8: { cellWidth: 'auto' },
+      5: { cellWidth: 48, halign: 'center', fontStyle: 'bold' },
+      6: { cellWidth: 52, halign: 'center', fontStyle: 'bold' },
+      7: { cellWidth: 54, halign: 'center', fontStyle: 'bold' },
+      8: { cellWidth: 54, halign: 'center', fontStyle: 'bold' },
+      9: { cellWidth: 'auto' },
     },
     didParseCell(hookData) {
       const col = hookData.column.index
-      if (hookData.section === 'head' && (col === 0 || col === 2 || (col >= 4 && col <= 7))) {
+      if (hookData.section === 'head' && (col === 0 || col === 2 || (col >= 4 && col <= 8))) {
         hookData.cell.styles.halign = 'center'
       }
-      if (hookData.section === 'body' && col === 5) {
-        if (Number(hookData.cell.raw) > 0) {
+      if (hookData.section === 'body' && (col === 5 || col === 6)) {
+        if (col === 5 ? Number(hookData.cell.raw) > 0 : hookData.cell.raw !== '-') {
           hookData.cell.styles.fillColor = PALETA.extraBg
           hookData.cell.styles.textColor = PALETA.extraText
         } else {

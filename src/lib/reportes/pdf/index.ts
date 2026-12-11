@@ -4,6 +4,7 @@ import type { DatosReporteExportacion } from '@/lib/reportes-exportacion'
 import { dibujarBannerPortada, dibujarTarjetasKpi } from './portada'
 import { renderizarMatrizProgramacionPdf } from './matriz'
 import { renderizarConsolidadoTrabajadoresPdf } from './consolidado'
+import { renderizarHorasExtraPdf } from './horas-extra'
 import { renderizarAuditoriaPdf } from './auditoria'
 import { aplicarEncabezadosYPiePaginas } from './paginas'
 
@@ -20,6 +21,7 @@ export function generarPdfReporte(datos: DatosReporteExportacion): Uint8Array<Ar
   if (datos.tipoReporte !== 'auditoria') {
     cursorY = renderizarMatrizProgramacionPdf(doc, datos, marginX, contentW, cursorY)
     cursorY = renderizarConsolidadoTrabajadoresPdf(doc, datos, marginX, contentW, cursorY)
+    cursorY = renderizarHorasExtraPdf(doc, datos, marginX, contentW, cursorY)
   }
 
   if (datos.tipoReporte !== 'programacion') {
