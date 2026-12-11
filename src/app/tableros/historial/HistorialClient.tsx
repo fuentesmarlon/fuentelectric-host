@@ -450,7 +450,7 @@ export default function HistorialClient({ snapshots, resumen, filtro, paginacion
                       <TableCell className="text-sm">{snap.vehiculoPlaca}</TableCell>
                       <TableCell className="text-sm whitespace-nowrap">
                         <span className="block text-xs text-muted-foreground">
-                          {snap.tipoTurno === 'NOCTURNO' ? 'Nocturno' : 'Diurno'}
+                          {snap.tipoTurno === 'NOCTURNO' ? 'Nocturno' : snap.tipoTurno === 'HORAS_EXTRA' ? 'Horas extra' : 'Diurno'}
                         </span>
                         {horarioConfig[snap.hora] ?? snap.hora}
                       </TableCell>
@@ -458,6 +458,10 @@ export default function HistorialClient({ snapshots, resumen, filtro, paginacion
                         {snap.esTurnoExtra ? (
                           <Badge variant="outline" className="status-warning">
                             Extra
+                          </Badge>
+                        ) : snap.tipoTurno === 'HORAS_EXTRA' ? (
+                          <Badge variant="outline" className="status-warning">
+                            Horas extra
                           </Badge>
                         ) : (
                           <span className="text-muted-foreground text-sm">—</span>
