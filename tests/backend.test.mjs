@@ -579,3 +579,57 @@ test('Reactivar devuelve áreas, trabajadores y vehículos a su estado activo', 
   const { load: loadFaltante } = harness({ models: { vehiculo: { update: async () => { throw requestError('P2025') } } } })
   assert.match(await loadFaltante('src/app/tableros/vehiculos/actions.ts').reactivarVehiculo(null, form({ id: 'x' })), /ya no existe/)
 })
+
+test('Vehicle technical sheet (FichaVehiculo) validates, normalizes and upserts by vehiculoId', async () => {
+  const upserts = []
+  const { load, invalidated } = harness({ models: {
+    fichaVehiculo: {
+      findFirst: async ({ where }) => {
+        const placa = where.OR.find((c) => c.placa)?.placa
+        return placa === 'P-999XYZ' ? { placa, numeroChasis: null, vehiculo: { codigo: 'A-200' } } : null
+      },
+      upsert: async (args) => upserts.push(args),
+    },
+  } })
+  const { guardarFichaVehiculo } = load('src/app/tableros/vehiculos/actions.ts')
+  const base = { vehiculoId: 'v-1' }
+
+  assert.match(await guardarFichaVehiculo(null, form({})), /identificador/)
+  for (const anio of ['1800', '3000', '20a2', '2020.5']) {
+    assert.match(await guardarFichaVehiculo(null, form({ ...base, anio })), /año/)
+  }
+  assert.match(await guardarFichaVehiculo(null, form({ ...base, kilometraje: '12.5' })), /kilometraje/)
+  assert.match(await guardarFichaVehiculo(null, form({ ...base, combustible: 'NUCLEAR' })), /combustible/)
+  assert.match(await guardarFichaVehiculo(null, form({ ...base, vencimientoSeguro: '2026-02-30' })), /fechas/)
+  assert.match(await guardarFichaVehiculo(null, form({ ...base, placa: 'x'.repeat(21) })), /Placa: máximo 20/)
+  assert.match(await guardarFichaVehiculo(null, form({ ...base, placa: 'p-999xyz' })), /A-200 ya tiene registrada la placa P-999XYZ/)
+  assert.equal(upserts.length, 0)
+
+  assert.equal(await guardarFichaVehiculo(null, form({
+    ...base, placa: '  c-123bcd ', marca: 'Toyota', anio: '2022', kilometraje: '125,000',
+    numeroChasis: 'jt1 abc', combustible: 'DIESEL', vencimientoSeguro: '2027-01-15', observaciones: '',
+  })), null)
+  const [{ where, create, update }] = upserts
+  assert.equal(where.vehiculoId, 'v-1')
+  assert.equal(create.vehiculoId, 'v-1')
+  assert.equal(update.placa, 'C-123BCD')
+  assert.equal(update.numeroChasis, 'JT1ABC')
+  assert.equal(update.anio, 2022)
+  assert.equal(update.kilometraje, 125000)
+  assert.equal(update.combustible, 'DIESEL')
+  assert.equal(update.vencimientoSeguro.toISOString(), '2027-01-15T00:00:00.000Z')
+  assert.equal(update.observaciones, null)
+  assert.equal(update.modelo, null)
+  assert.ok(invalidated.includes('/tableros/vehiculos'))
+
+  // "Sin especificar" en combustible se guarda como vacío
+  await guardarFichaVehiculo(null, form({ ...base, combustible: 'SIN_DATO' }))
+  assert.equal(upserts[1].update.combustible, null)
+
+  const { estadoSeguro } = load('src/lib/ficha-vehiculo.ts')
+  assert.equal(estadoSeguro(null, '2026-12-11'), 'SIN_DATO')
+  assert.equal(estadoSeguro('2026-12-10', '2026-12-11'), 'VENCIDO')
+  assert.equal(estadoSeguro('2026-12-11', '2026-12-11'), 'POR_VENCER')
+  assert.equal(estadoSeguro('2027-01-10', '2026-12-11'), 'POR_VENCER')
+  assert.equal(estadoSeguro('2027-01-11', '2026-12-11'), 'VIGENTE')
+})
