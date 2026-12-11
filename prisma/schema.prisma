@@ -130,6 +130,51 @@ model Vehiculo {
   turnos     TurnoDiario[]
 
   trabajadoresAsignados Trabajador[]
+
+  // Datos de identificación y documentos (placa, marca, seguro…). Es opcional: las unidades
+  // registradas antes de existir la ficha no la tienen hasta que alguien la llena.
+  ficha FichaVehiculo?
+}
+
+enum TipoCombustible {
+  GASOLINA
+  DIESEL
+  HIBRIDO
+  ELECTRICO
+  OTRO
+}
+
+// Ficha técnica de un vehículo: una por unidad (vehiculoId es llave foránea y única).
+// Se guarda aparte para no mezclar estos datos con los que usan los turnos (codigo, tipo,
+// noPersonas, estado). Todos los campos son opcionales porque se llenan poco a poco.
+// - placa y numeroChasis no se pueden repetir entre unidades (se guardan en mayúsculas).
+// - modelo es la línea (Hilux, NPR…); anio es el año del modelo.
+// - Las fechas son solo día (sin hora).
+model FichaVehiculo {
+  id         String   @id @default(cuid())
+  vehiculoId String   @unique
+  vehiculo   Vehiculo @relation(fields: [vehiculoId], references: [id], onDelete: Cascade)
+
+  placa        String?          @unique
+  marca        String?
+  modelo       String?
+  anio         Int?
+  color        String?
+  numeroChasis String?          @unique
+  numeroMotor  String?
+  combustible  TipoCombustible?
+  cilindrada   String?
+  kilometraje  Int?
+
+  tarjetaCirculacion String?
+  aseguradora        String?
+  numeroPoliza       String?
+  vencimientoSeguro  DateTime? @db.Date
+  fechaAdquisicion   DateTime? @db.Date
+
+  observaciones String?
+
+  actualizadoEn DateTime @updatedAt
 }
 
 // Un turno de un trabajador en un día.

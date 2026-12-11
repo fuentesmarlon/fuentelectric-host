@@ -5,6 +5,8 @@ import { useDashboardAction } from '@/components/dashboard/feedback'
 import { PageHeading, SectionHeading, StatCard, EmptyState } from '@/components/dashboard/presentation'
 import { crearVehiculo, actualizarVehiculo, eliminarVehiculo, reactivarVehiculo } from './actions'
 import { BotonReactivar } from '@/components/dashboard/reactivar'
+import { FichaVehiculoDialog, type FichaVehiculoVista } from './FichaVehiculoDialog'
+import { estadoSeguro } from '@/lib/ficha-vehiculo'
 import {
   ESTADOS_VEHICULO,
   ESTADO_VEHICULO_CONFIG,
@@ -77,6 +79,13 @@ type Vehiculo = {
   tipo: TipoVehiculo
   noPersonas: number
   estado: string
+  ficha: FichaVehiculoVista | null
+}
+
+// Marca, modelo y año en una sola línea ('' si la unidad aún no tiene ficha).
+function describirUnidad(ficha: FichaVehiculoVista | null): string {
+  if (!ficha) return ''
+  return [ficha.marca, ficha.modelo, ficha.anio].filter(Boolean).join(' ')
 }
 
 function EditarVehiculoDialog({ vehiculo }: { vehiculo: Vehiculo }) {
@@ -293,7 +302,7 @@ function EliminarVehiculoDialog({ vehiculo }: { vehiculo: Vehiculo }) {
   )
 }
 
-export default function VehiculosClient({ vehiculos = [] }: { vehiculos?: Vehiculo[] }) {
+export default function VehiculosClient({ vehiculos = [], hoyIso }: { vehiculos?: Vehiculo[]; hoyIso: string }) {
   const [error, action, isPending] = useDashboardAction(crearVehiculo, 'Vehículo guardado correctamente.')
   const [busqueda, setBusqueda] = useState('')
   const [filtroEstado, setFiltroEstado] = useState<string>('TODOS')
@@ -309,8 +318,11 @@ export default function VehiculosClient({ vehiculos = [] }: { vehiculos?: Vehicu
   ).length
 
   const vehiculosFiltrados = vehiculos.filter((v) => {
-    const coincideCodigo = v.codigo.toLowerCase().includes(busqueda.trim().toLowerCase())
-    if (!coincideCodigo) return false
+    // Busca por código, placa, marca o modelo.
+    const texto = busqueda.trim().toLowerCase()
+    const campos = [v.codigo, v.ficha?.placa, v.ficha?.marca, v.ficha?.modelo]
+    const coincide = !texto || campos.some((c) => c?.toLowerCase().includes(texto))
+    if (!coincide) return false
 
     const info = obtenerEstadoVehiculoInfo(v.estado)
     if (filtroEstado === 'TODOS') return true
@@ -342,7 +354,7 @@ export default function VehiculosClient({ vehiculos = [] }: { vehiculos?: Vehicu
         <SectionHeading
           icon={PlusCircle}
           title="Nuevo vehículo"
-          description="Registra una nueva unidad (formato A-XXX). Todo vehículo nuevo ingresa automáticamente en estado Disponible."
+          description="Registra una nueva unidad (formato A-XXX). Todo vehículo nuevo ingresa automáticamente en estado Disponible. Después, en la tabla, usa el botón de ficha técnica para registrar placa, marca, modelo, seguro y demás datos."
         />
         <CardContent>
           <form id="new-vehicle" action={action} className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-[1fr_1fr_1fr_auto] gap-4 items-end">
@@ -420,7 +432,7 @@ export default function VehiculosClient({ vehiculos = [] }: { vehiculos?: Vehicu
                   id="vehicle-search"
                   value={busqueda}
                   onChange={(e) => setBusqueda(e.target.value)}
-                  placeholder="Buscar por código (ej. A-111)..."
+                  placeholder="Código, placa, marca o modelo..."
                   className="pl-9"
                 />
               </div>
@@ -461,7 +473,7 @@ export default function VehiculosClient({ vehiculos = [] }: { vehiculos?: Vehicu
               description={
                 vehiculos.length === 0
                   ? 'Añade una unidad y su capacidad para comenzar a asignar cuadrillas.'
-                  : 'Prueba con otro código o cambia el filtro de estado.'
+                  : 'Prueba con otro código, placa o marca, o cambia el filtro de estado.'
               }
               action={
                 vehiculos.length === 0 ? (
@@ -487,6 +499,8 @@ export default function VehiculosClient({ vehiculos = [] }: { vehiculos?: Vehicu
                 <TableHeader>
                   <TableRow>
                     <TableHead>Código</TableHead>
+                    <TableHead>Placa</TableHead>
+                    <TableHead>Marca / modelo</TableHead>
                     <TableHead>Tipo</TableHead>
                     <TableHead>Cuadrilla (Capacidad)</TableHead>
                     <TableHead>Estado de la unidad</TableHead>
@@ -497,10 +511,32 @@ export default function VehiculosClient({ vehiculos = [] }: { vehiculos?: Vehicu
                   {vehiculosFiltrados.map((vehiculo) => {
                     const info = obtenerEstadoVehiculoInfo(vehiculo.estado)
                     const esDadoDeBaja = info.key === ESTADOS_VEHICULO.DADO_DE_BAJA
+                    const descripcion = describirUnidad(vehiculo.ficha)
+                    const seguro = estadoSeguro(vehiculo.ficha?.vencimientoSeguro, hoyIso)
 
                     return (
                       <TableRow key={vehiculo.id} className={esDadoDeBaja ? 'opacity-65' : ''}>
                         <TableCell className="font-medium">{vehiculo.codigo}</TableCell>
+                        <TableCell>
+                          {vehiculo.ficha?.placa ? (
+                            <span className="font-mono text-sm">{vehiculo.ficha.placa}</span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                          {seguro === 'VENCIDO' && (
+                            <Badge variant="destructive" className="ml-2" title="Revisa la ficha técnica">
+                              Seguro vencido
+                            </Badge>
+                          )}
+                          {seguro === 'POR_VENCER' && (
+                            <Badge variant="outline" className="ml-2 status-warning" title="Revisa la ficha técnica">
+                              Seguro por vencer
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className={descripcion ? '' : 'text-muted-foreground'}>
+                          {descripcion || 'Sin ficha'}
+                        </TableCell>
                         <TableCell>
                           <Badge variant={vehiculo.tipo === 'CAMION' ? 'default' : 'secondary'}>
                             {vehiculo.tipo === 'CAMION' ? 'Camión' : 'Carro'}
@@ -520,6 +556,7 @@ export default function VehiculosClient({ vehiculos = [] }: { vehiculos?: Vehicu
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
+                            <FichaVehiculoDialog vehiculo={vehiculo} hoyIso={hoyIso} />
                             <EditarVehiculoDialog vehiculo={vehiculo} />
                             {esDadoDeBaja ? (
                               <BotonReactivar

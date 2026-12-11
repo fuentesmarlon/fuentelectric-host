@@ -159,6 +159,7 @@ docs/manuales/                  Esta documentación</code></pre>
     <tr><td><code>Trabajador</code></td><td>Personal que recibe turnos: nombre, puesto (texto libre), estado, horario establecido y unidad fija opcional.</td></tr>
     <tr><td><code>Area</code></td><td>Zonas operativas. Nombre único y estado.</td></tr>
     <tr><td><code>Vehiculo</code></td><td>Unidades: código único, tipo (<code>CARRO</code>/<code>CAMION</code>), capacidad (<code>noPersonas</code>) y estado.</td></tr>
+    <tr><td><code>FichaVehiculo</code></td><td>Ficha técnica de una unidad, unida a <code>Vehiculo</code> por <code>vehiculoId</code> (llave foránea única: una ficha por unidad; se borra en cascada con el vehículo). Placa y número de chasis únicos y en mayúsculas; marca, modelo/línea, año, color, motor, combustible, cilindrada, kilometraje, tarjeta de circulación, aseguradora, póliza, vencimiento del seguro, fecha de adquisición y observaciones. Todo opcional.</td></tr>
     <tr><td><code>TurnoDiario</code></td><td>Un turno. Guarda la relación con trabajador, área y vehículo y además una copia de sus nombres. Único por trabajador + fecha + jornada.</td></tr>
     <tr><td><code>SnapshotTurno</code></td><td>Auditoría en texto, sin relaciones: sobrevive aunque el turno se borre.</td></tr>
   </tbody>
