@@ -5,7 +5,7 @@
 // Las reglas de negocio NO se duplican: se usan las de lib/reglas-turno.ts, igual que
 // crear/editar asistencia y la carga masiva.
 
-import { RANGO_HORARIO, esHorarioValidoParaTipoTurno } from '@/lib/horarios-turno'
+import { HORARIOS_DIURNOS, HORARIOS_NOCTURNOS, RANGO_HORARIO, esHorarioValidoParaTipoTurno } from '@/lib/horarios-turno'
 import { validarCatalogosTurno, validarConflictosDelDia, type TurnoDelDia } from '@/lib/reglas-turno'
 
 // ── Periodo visible ─────────────────────────────────────────────────────────
@@ -121,6 +121,21 @@ export const claveCelda = (vehiculoId: string, asignadoId: string, fecha: string
 /** Jornada (DIURNO/NOCTURNO) que corresponde a un horario. */
 export const jornadaDeHorario = (horario: string) => RANGO_HORARIO[horario]?.tipo ?? null
 
+/**
+ * Horario que se propone para un turno extra marcado en la cuadrícula.
+ * Si la persona ya trabaja otra jornada ese día, es la jornada contraria con el horario
+ * más pegado al otro turno que no se traslape (06–18 → 18–06, 19–07 → 07–19...).
+ * Si ese día no tiene otro turno (extra en su día de descanso), es el horario de su fila.
+ */
+export function horarioExtraAutomatico(otroHorario: string | null, horarioFila: string): string {
+  const otro = otroHorario ? RANGO_HORARIO[otroHorario] : undefined
+  if (!otro) return horarioFila
+  if (otro.tipo === 'DIURNO') {
+    return HORARIOS_NOCTURNOS.find((h) => RANGO_HORARIO[h].inicio >= otro.fin) ?? horarioFila
+  }
+  return [...HORARIOS_DIURNOS].reverse().find((h) => RANGO_HORARIO[h].fin <= otro.inicio) ?? horarioFila
+}
+
 // ── Validación de los cambios ───────────────────────────────────────────────
 
 export const MAX_CAMBIOS_PROGRAMACION = 5000
@@ -131,6 +146,8 @@ export type TurnoNuevoProgramacion = {
   fecha: string
   horario: string
   areaId: string
+  /** Turno extra (doble jornada o día de descanso trabajado). */
+  esTurnoExtra: boolean
 }
 
 export type TurnoExistenteProgramacion = TurnoDelDia & {
@@ -171,6 +188,8 @@ export type PlanProgramacion = {
  *
  * Orden: primero se quitan los turnos a eliminar (así un descanso libera el cupo) y
  * después se valida cada turno nuevo contra lo que ya hay y contra los nuevos anteriores.
+ * Turno extra: se valida igual que en el formulario individual (doble jornada solo si uno
+ * de los dos es extra y los horarios no se traslapan).
  * Cupo lleno: si `permitirCupoExtra`, el turno se guarda marcado como "cupo extra"
  * (igual que la casilla del formulario individual); si no, es un error.
  */
@@ -220,7 +239,7 @@ export function planificarProgramacion(datos: {
   const crear: TurnoAPlanificar[] = []
   const vistos = new Set<string>()
   const ordenados = [...datos.crear].sort((a, b) =>
-    a.fecha.localeCompare(b.fecha) || a.vehiculoId.localeCompare(b.vehiculoId) || a.asignadoId.localeCompare(b.asignadoId),
+    a.fecha.localeCompare(b.fecha) || a.vehiculoId.localeCompare(b.vehiculoId) || a.asignadoId.localeCompare(b.asignadoId) || Number(a.esTurnoExtra) - Number(b.esTurnoExtra),
   )
 
   for (const nuevo of ordenados) {
@@ -244,7 +263,7 @@ export function planificarProgramacion(datos: {
     }
     const llave = `${nuevo.asignadoId}|${nuevo.fecha}|${tipoTurno}`
     if (vistos.has(llave)) {
-      errores.push({ clave, motivo: `${trabajador.nombre} está marcado dos veces el ${nuevo.fecha} en la misma jornada (revisa si aparece en dos unidades).` })
+      errores.push({ clave, motivo: `${trabajador.nombre} está marcado dos veces el ${nuevo.fecha} en la jornada ${tipoTurno === 'DIURNO' ? 'diurna' : 'nocturna'} (revisa si aparece en dos unidades o si el turno extra cae en la misma jornada que su turno normal).` })
       continue
     }
 
@@ -262,9 +281,7 @@ export function planificarProgramacion(datos: {
       cupoVehiculo: vehiculo.noPersonas,
       tipoTurno,
       horario: nuevo.horario,
-      // La cuadrícula solo crea turnos normales; la doble jornada (turno extra) se registra
-      // desde el formulario individual, donde se elige a propósito.
-      esTurnoExtra: false,
+      esTurnoExtra: nuevo.esTurnoExtra,
       esCupoExtra: false,
     }
     const delDia = porDia.get(nuevo.fecha) ?? []
@@ -281,7 +298,7 @@ export function planificarProgramacion(datos: {
     }
 
     vistos.add(llave)
-    delDia.push({ asignadoId: nuevo.asignadoId, vehiculoId: nuevo.vehiculoId, tipoTurno, horario: nuevo.horario, esTurnoExtra: false })
+    delDia.push({ asignadoId: nuevo.asignadoId, vehiculoId: nuevo.vehiculoId, tipoTurno, horario: nuevo.horario, esTurnoExtra: nuevo.esTurnoExtra })
     porDia.set(nuevo.fecha, delDia)
     crear.push({
       ...nuevo,
