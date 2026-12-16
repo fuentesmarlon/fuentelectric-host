@@ -9,6 +9,7 @@ import { guardarProgramacion } from './actions'
 import {
   claveCelda,
   diaTrabajaEnPatron,
+  horarioExtraAutomatico,
   jornadaDeHorario,
   type ErrorProgramacion,
   type TurnoNuevoProgramacion,
@@ -40,6 +41,7 @@ import {
   Undo2,
   UserPlus,
   X,
+  Zap,
 } from 'lucide-react'
 
 // ── Tipos que llegan desde page.tsx ─────────────────────────────────────────
@@ -83,7 +85,19 @@ type Fila = {
 }
 
 type Marca = 'crear' | 'eliminar'
+/** Turno extra marcado: `horario` es un horario concreto o HORARIO_AUTO (se calcula al guardar). */
+type MarcaExtra = { tipo: 'crear'; horario: string } | { tipo: 'eliminar' }
+/** Cada celda tiene dos capas: el turno normal (12) y el turno extra (E). */
+type Marcas = { normal: Map<string, Marca>; extra: Map<string, MarcaExtra> }
+type Capa = 'normal' | 'extra'
+type EstadoCapa = 'guardado' | 'nuevo' | 'eliminar' | 'vacio'
 type EstadoCelda = 'guardado' | 'nuevo' | 'eliminar' | 'descanso' | 'otra'
+
+const HORARIO_AUTO = 'AUTO'
+const sinMarcas = (): Marcas => ({ normal: new Map(), extra: new Map() })
+const trabaja = (estado: EstadoCapa) => estado === 'guardado' || estado === 'nuevo'
+const estadoCapa = (guardados: number, marca: 'crear' | 'eliminar' | undefined): EstadoCapa =>
+  guardados > 0 ? (marca === 'eliminar' ? 'eliminar' : 'guardado') : marca === 'crear' ? 'nuevo' : 'vacio'
 
 const DIAS_SEMANA = ['DO', 'LU', 'MA', 'MI', 'JU', 'VI', 'SA']
 const NOMBRES_DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
@@ -100,6 +114,20 @@ const CLASES_CELDA: Record<EstadoCelda, string> = {
   eliminar: 'bg-[#FDEEEF] text-[#C62828] border-2 border-dashed border-[#C62828] line-through',
   descanso: 'bg-[#ECEFFB] text-[#4453A6] border-[#D5DBF3]',
   otra: 'bg-muted text-muted-foreground border-border text-[9px] leading-tight',
+}
+
+/** Celda que solo tiene turno extra (sin turno normal en esa unidad). */
+const CLASES_EXTRA: Record<Exclude<EstadoCapa, 'vacio'>, string> = {
+  guardado: 'bg-[#EDE7F6] text-[#5E35B1] border-[#D1C4E9]',
+  nuevo: 'bg-[#DCD0F2] text-[#5E35B1] border-2 border-dashed border-[#5E35B1]',
+  eliminar: CLASES_CELDA.eliminar,
+}
+
+/** Insignia «E» cuando la celda tiene turno normal y además turno extra (doble jornada). */
+const CLASES_INSIGNIA_EXTRA: Record<Exclude<EstadoCapa, 'vacio'>, string> = {
+  guardado: 'bg-[#5E35B1] text-white',
+  nuevo: 'bg-white text-[#5E35B1] border border-dashed border-[#5E35B1]',
+  eliminar: 'bg-[#C62828] text-white line-through',
 }
 
 export default function ProgramacionClient({
@@ -125,7 +153,9 @@ export default function ProgramacionClient({
   horasExtra: Record<string, number>
 }) {
   const { notify } = useDashboardFeedback()
-  const [marcas, setMarcas] = useState<Map<string, Marca>>(() => new Map())
+  const [marcas, setMarcas] = useState<Marcas>(sinMarcas)
+  const [modo, setModo] = useState<Capa>('normal')
+  const [horarioExtraElegido, setHorarioExtraElegido] = useState(HORARIO_AUTO)
   const [horarioFila, setHorarioFila] = useState<Record<string, string>>({})
   const [areaGrupo, setAreaGrupo] = useState<Record<string, string>>({})
   const [agregados, setAgregados] = useState<Record<string, string[]>>({})
@@ -137,6 +167,31 @@ export default function ProgramacionClient({
   const [patronPara, setPatronPara] = useState<{ grupo: GrupoUnidad; fila: Fila } | null>(null)
   const [agregarEn, setAgregarEn] = useState<GrupoUnidad | null>(null)
   const [isPending, startTransition] = useTransition()
+
+  // ── Ancho de la cuadrícula ──
+  // La tabla ocupa todo el ancho y los días se reparten el espacio. Si no cabe (periodos
+  // largos), se desplaza de lado con una barra arriba que acompaña al bajar la página.
+  // Para bajar se usa siempre el scroll general de la página, no uno propio de la tabla.
+  const contenedorRef = useRef<HTMLDivElement>(null)
+  const tablaRef = useRef<HTMLTableElement>(null)
+  const barraRef = useRef<HTMLDivElement>(null)
+  const [anchoTabla, setAnchoTabla] = useState(0)
+  const [desborda, setDesborda] = useState(false)
+  useEffect(() => {
+    const contenedor = contenedorRef.current
+    const tabla = tablaRef.current
+    if (!contenedor || !tabla) return
+    const observador = new ResizeObserver(() => {
+      setAnchoTabla(tabla.offsetWidth)
+      setDesborda(tabla.offsetWidth > contenedor.clientWidth + 1)
+    })
+    observador.observe(contenedor)
+    observador.observe(tabla)
+    return () => observador.disconnect()
+  }, [])
+  const moverDesde = (origen: HTMLDivElement | null, destino: HTMLDivElement | null) => {
+    if (origen && destino && destino.scrollLeft !== origen.scrollLeft) destino.scrollLeft = origen.scrollLeft
+  }
 
   // ── Índices de los turnos guardados ──
   const { turnosPorCelda, turnosPorPersonaDia } = useMemo(() => {
@@ -190,46 +245,69 @@ export default function ProgramacionClient({
     [horarioFila],
   )
 
-  // ── Estado de una celda ──
-  const estadoCelda = useCallback(
-    (g: GrupoUnidad, fila: Fila, dia: string): { estado: EstadoCelda; editable: boolean; existentes: TurnoCelda[]; otras: TurnoCelda[] } => {
-      const clave = claveCelda(g.vehiculoId, fila.trabajadorId, dia)
-      const existentes = turnosPorCelda.get(clave) ?? []
-      const marca = marcas.get(clave)
-      const pasado = dia < hoyIso
-      if (existentes.length > 0) {
-        return { estado: marca === 'eliminar' ? 'eliminar' : 'guardado', editable: !pasado, existentes, otras: [] }
-      }
-      if (marca === 'crear') return { estado: 'nuevo', editable: !pasado, existentes, otras: [] }
-      const otras = (turnosPorPersonaDia.get(`${fila.trabajadorId}|${dia}`) ?? []).filter((t) => t.vehiculoId !== g.vehiculoId)
-      if (otras.length > 0) return { estado: 'otra', editable: false, existentes, otras }
-      return { estado: 'descanso', editable: !pasado && g.disponible && fila.activo, existentes, otras }
+  /** ¿El turno guardado está marcado para quitarse? */
+  const seQuita = useCallback(
+    (t: TurnoCelda) => {
+      const c = claveCelda(t.vehiculoId, t.asignadoId, t.fecha)
+      return t.esTurnoExtra ? marcas.extra.get(c)?.tipo === 'eliminar' : marcas.normal.get(c) === 'eliminar'
     },
-    [turnosPorCelda, turnosPorPersonaDia, marcas, hoyIso],
+    [marcas],
   )
 
-  /** Pone una celda en "trabaja" (true) o "descansa" (false) sin pasar por un estado intermedio. */
-  const fijarCelda = useCallback(
-    (siguiente: Map<string, Marca>, g: GrupoUnidad, fila: Fila, dia: string, trabaja: boolean) => {
-      const { editable, existentes } = estadoCelda(g, fila, dia)
-      if (!editable) return
+  // ── Estado de una celda (capa normal y capa extra) ──
+  const infoCelda = useCallback(
+    (g: GrupoUnidad, fila: Fila, dia: string) => {
       const clave = claveCelda(g.vehiculoId, fila.trabajadorId, dia)
-      if (existentes.length > 0) {
-        if (trabaja) siguiente.delete(clave)
-        else siguiente.set(clave, 'eliminar')
-      } else if (trabaja && g.disponible && fila.activo) {
-        siguiente.set(clave, 'crear')
-      } else {
-        siguiente.delete(clave)
+      const enCelda = turnosPorCelda.get(clave) ?? []
+      const normales = enCelda.filter((t) => !t.esTurnoExtra)
+      const extras = enCelda.filter((t) => t.esTurnoExtra)
+      const marcaExtra = marcas.extra.get(clave)
+      const normal = estadoCapa(normales.length, marcas.normal.get(clave))
+      const extra = estadoCapa(extras.length, marcaExtra?.tipo)
+      // Turnos de la persona ese día en otras unidades (sin contar los que se van a quitar)
+      const otras = (turnosPorPersonaDia.get(`${fila.trabajadorId}|${dia}`) ?? []).filter((t) => t.vehiculoId !== g.vehiculoId && !seQuita(t))
+      const pasado = dia < hoyIso
+      const puedeCrear = !pasado && g.disponible && fila.activo
+      return {
+        clave, normal, extra, normales, extras, marcaExtra, otras,
+        // Un turno normal no puede convivir con otro turno normal en otra unidad (ni misma ni otra jornada)
+        editableNormal: !pasado && (normal !== 'vacio' || (puedeCrear && !otras.some((t) => !t.esTurnoExtra))),
+        // El turno extra sí: es justo la doble jornada, en esta unidad o en otra
+        editableExtra: !pasado && (extra !== 'vacio' || puedeCrear),
       }
     },
-    [estadoCelda],
+    [turnosPorCelda, turnosPorPersonaDia, marcas, hoyIso, seQuita],
+  )
+
+  /** Pone la capa indicada de una celda en "trabaja" (true) o "no trabaja" (false). */
+  const fijarCelda = useCallback(
+    (siguiente: Marcas, g: GrupoUnidad, fila: Fila, dia: string, trabajaDia: boolean, capa: Capa) => {
+      const info = infoCelda(g, fila, dia)
+      const { clave } = info
+      if (capa === 'normal') {
+        if (!info.editableNormal) return
+        if (info.normales.length > 0) {
+          if (trabajaDia) siguiente.normal.delete(clave)
+          else siguiente.normal.set(clave, 'eliminar')
+        } else if (trabajaDia) siguiente.normal.set(clave, 'crear')
+        else siguiente.normal.delete(clave)
+        return
+      }
+      if (!info.editableExtra) return
+      if (info.extras.length > 0) {
+        if (trabajaDia) siguiente.extra.delete(clave)
+        else siguiente.extra.set(clave, { tipo: 'eliminar' })
+      } else if (trabajaDia) {
+        if (siguiente.extra.get(clave)?.tipo !== 'crear') siguiente.extra.set(clave, { tipo: 'crear', horario: horarioExtraElegido })
+      } else siguiente.extra.delete(clave)
+    },
+    [infoCelda, horarioExtraElegido],
   )
 
   const aplicar = useCallback(
-    (cambios: (siguiente: Map<string, Marca>) => void) => {
+    (cambios: (siguiente: Marcas) => void) => {
       setMarcas((previas) => {
-        const siguiente = new Map(previas)
+        const siguiente = { normal: new Map(previas.normal), extra: new Map(previas.extra) }
         cambios(siguiente)
         return siguiente
       })
@@ -258,22 +336,28 @@ export default function ProgramacionClient({
     }
   }, [])
 
-  const esTrabajo = (estado: EstadoCelda) => estado === 'guardado' || estado === 'nuevo'
+  /** Estado y si se puede cambiar la capa que se está marcando (según el modo). */
+  const capaActiva = (g: GrupoUnidad, fila: Fila, dia: string) => {
+    const info = infoCelda(g, fila, dia)
+    return modo === 'extra'
+      ? { estado: info.extra, editable: info.editableExtra }
+      : { estado: info.normal, editable: info.editableNormal }
+  }
 
   const alPresionar = (e: PointerEvent, g: GrupoUnidad, fila: Fila, dia: string) => {
     if (e.pointerType !== 'mouse' || e.button !== 0) return
-    const { estado, editable } = estadoCelda(g, fila, dia)
+    const { estado, editable } = capaActiva(g, fila, dia)
     ignorarClic.current = true
     if (!editable) return
     e.preventDefault()
-    const objetivo = !esTrabajo(estado)
+    const objetivo = !trabaja(estado)
     pintando.current = objetivo
-    aplicar((s) => fijarCelda(s, g, fila, dia, objetivo))
+    aplicar((s) => fijarCelda(s, g, fila, dia, objetivo, modo))
   }
   const alEntrar = (g: GrupoUnidad, fila: Fila, dia: string) => {
     const objetivo = pintando.current
     if (objetivo === null) return
-    aplicar((s) => fijarCelda(s, g, fila, dia, objetivo))
+    aplicar((s) => fijarCelda(s, g, fila, dia, objetivo, modo))
   }
   const alClic = (e: MouseEvent, g: GrupoUnidad, fila: Fila, dia: string) => {
     e.preventDefault()
@@ -282,10 +366,49 @@ export default function ProgramacionClient({
       ignorarClic.current = false
       return
     }
-    const { estado, editable } = estadoCelda(g, fila, dia)
+    const { estado, editable } = capaActiva(g, fila, dia)
     if (!editable) return
-    aplicar((s) => fijarCelda(s, g, fila, dia, !esTrabajo(estado)))
+    aplicar((s) => fijarCelda(s, g, fila, dia, !trabaja(estado), modo))
   }
+
+  // ── Horario de los turnos nuevos ──
+  // Turno normal nuevo de cada persona por día (en cualquier unidad), para proponer el extra
+  const nuevosNormales = useMemo(() => {
+    const mapa = new Map<string, string>()
+    for (const [clave, marca] of marcas.normal) {
+      if (marca !== 'crear') continue
+      const [vehiculoId, trabajadorId, dia] = clave.split('|')
+      const fila = filasPorGrupo.get(vehiculoId)?.find((f) => f.trabajadorId === trabajadorId)
+      if (fila) mapa.set(`${trabajadorId}|${dia}`, horarioDe(vehiculoId, fila))
+    }
+    return mapa
+  }, [marcas, filasPorGrupo, horarioDe])
+
+  /** Horario real de un turno extra marcado (resuelve «Automático»). */
+  const horarioDelExtra = useCallback(
+    (vehiculoId: string, fila: Fila, dia: string, elegido: string) => {
+      if (elegido !== HORARIO_AUTO) return elegido
+      const guardado = (turnosPorPersonaDia.get(`${fila.trabajadorId}|${dia}`) ?? []).find((t) => !t.esTurnoExtra && !seQuita(t))
+      const otro = guardado?.horario ?? nuevosNormales.get(`${fila.trabajadorId}|${dia}`) ?? null
+      return horarioExtraAutomatico(otro, horarioDe(vehiculoId, fila))
+    },
+    [turnosPorPersonaDia, seQuita, nuevosNormales, horarioDe],
+  )
+
+  /** Recorre los turnos nuevos marcados (normales y extra) con su horario ya resuelto. */
+  const nuevosMarcados = useMemo(() => {
+    const lista: { clave: string; vehiculoId: string; fila: Fila; dia: string; horario: string; esTurnoExtra: boolean }[] = []
+    const agregar = (clave: string, esTurnoExtra: boolean, elegido?: string) => {
+      const [vehiculoId, trabajadorId, dia] = clave.split('|')
+      const fila = filasPorGrupo.get(vehiculoId)?.find((f) => f.trabajadorId === trabajadorId)
+      if (!fila) return
+      const horario = esTurnoExtra ? horarioDelExtra(vehiculoId, fila, dia, elegido ?? HORARIO_AUTO) : horarioDe(vehiculoId, fila)
+      lista.push({ clave, vehiculoId, fila, dia, horario, esTurnoExtra })
+    }
+    for (const [clave, marca] of marcas.normal) if (marca === 'crear') agregar(clave, false)
+    for (const [clave, marca] of marcas.extra) if (marca.tipo === 'crear') agregar(clave, true, marca.horario)
+    return lista
+  }, [marcas, filasPorGrupo, horarioDe, horarioDelExtra])
 
   // ── Ocupación de cada unidad por día y jornada (para el cupo) ──
   const ocupacion = useMemo(() => {
@@ -298,27 +421,28 @@ export default function ProgramacionClient({
       mapa.set(k, actual)
     }
     for (const t of turnos) {
-      if (marcas.get(claveCelda(t.vehiculoId, t.asignadoId, t.fecha)) === 'eliminar') continue
+      if (seQuita(t)) continue
       sumar(t.vehiculoId, t.fecha, t.tipoTurno)
     }
-    for (const [clave, marca] of marcas) {
-      if (marca !== 'crear') continue
-      const [vehiculoId, trabajadorId, dia] = clave.split('|')
-      const fila = filasPorGrupo.get(vehiculoId)?.find((f) => f.trabajadorId === trabajadorId)
-      if (fila) sumar(vehiculoId, dia, jornadaDeHorario(horarioDe(vehiculoId, fila)))
-    }
+    for (const n of nuevosMarcados) sumar(n.vehiculoId, n.dia, jornadaDeHorario(n.horario))
     return mapa
-  }, [turnos, marcas, filasPorGrupo, horarioDe])
+  }, [turnos, seQuita, nuevosMarcados])
 
   // ── Resumen de cambios ──
   const resumen = useMemo(() => {
     let crear = 0
+    let extras = 0
     let eliminar = 0
-    for (const [clave, marca] of marcas) {
+    const guardados = (clave: string, esExtra: boolean) => (turnosPorCelda.get(clave) ?? []).filter((t) => t.esTurnoExtra === esExtra).length
+    for (const [clave, marca] of marcas.normal) {
       if (marca === 'crear') crear++
-      else eliminar += turnosPorCelda.get(clave)?.length ?? 0
+      else eliminar += guardados(clave, false)
     }
-    return { crear, eliminar, total: crear + eliminar }
+    for (const [clave, marca] of marcas.extra) {
+      if (marca.tipo === 'crear') extras++
+      else eliminar += guardados(clave, true)
+    }
+    return { crear: crear + extras, extras, eliminar, total: crear + extras + eliminar }
   }, [marcas, turnosPorCelda])
 
   const hayCambios = resumen.total > 0
@@ -338,13 +462,10 @@ export default function ProgramacionClient({
     const sinArea = new Set<string>()
     const excesos: string[] = []
     const gruposConCambios = new Set<string>()
-    for (const [clave, marca] of marcas) {
-      const [vehiculoId] = clave.split('|')
-      gruposConCambios.add(vehiculoId)
-      if (marca === 'crear') {
-        const g = grupos.find((x) => x.vehiculoId === vehiculoId)
-        if (g && !(areaGrupo[g.vehiculoId] ?? g.areaSugeridaId)) sinArea.add(g.codigo)
-      }
+    for (const clave of [...marcas.normal.keys(), ...marcas.extra.keys()]) gruposConCambios.add(clave.split('|')[0])
+    for (const n of nuevosMarcados) {
+      const g = grupos.find((x) => x.vehiculoId === n.vehiculoId)
+      if (g && !(areaGrupo[g.vehiculoId] ?? g.areaSugeridaId)) sinArea.add(g.codigo)
     }
     for (const g of grupos) {
       if (!gruposConCambios.has(g.vehiculoId)) continue
@@ -356,10 +477,10 @@ export default function ProgramacionClient({
       }
     }
     return { unidadesSinArea: [...sinArea], excesosCupo: excesos }
-  }, [marcas, grupos, areaGrupo, ocupacion, dias, hoyIso])
+  }, [marcas, nuevosMarcados, grupos, areaGrupo, ocupacion, dias, hoyIso])
 
   const descartar = () => {
-    setMarcas(new Map())
+    setMarcas(sinMarcas())
     setErrores(new Map())
     setMensajeError(null)
     setPermitirCupoExtra(false)
@@ -368,16 +489,13 @@ export default function ProgramacionClient({
   const guardar = () => {
     const crear: TurnoNuevoProgramacion[] = []
     const eliminarIds: string[] = []
-    for (const [clave, marca] of marcas) {
-      const [vehiculoId, trabajadorId, fecha] = clave.split('|')
-      if (marca === 'eliminar') {
-        eliminarIds.push(...(turnosPorCelda.get(clave) ?? []).map((t) => t.id))
-        continue
-      }
-      const g = grupos.find((x) => x.vehiculoId === vehiculoId)
-      const fila = filasPorGrupo.get(vehiculoId)?.find((f) => f.trabajadorId === trabajadorId)
-      if (!g || !fila) continue
-      crear.push({ asignadoId: trabajadorId, vehiculoId, fecha, horario: horarioDe(vehiculoId, fila), areaId: areaDe(g) })
+    const idsDe = (clave: string, esExtra: boolean) => (turnosPorCelda.get(clave) ?? []).filter((t) => t.esTurnoExtra === esExtra).map((t) => t.id)
+    for (const [clave, marca] of marcas.normal) if (marca === 'eliminar') eliminarIds.push(...idsDe(clave, false))
+    for (const [clave, marca] of marcas.extra) if (marca.tipo === 'eliminar') eliminarIds.push(...idsDe(clave, true))
+    for (const n of nuevosMarcados) {
+      const g = grupos.find((x) => x.vehiculoId === n.vehiculoId)
+      if (!g) continue
+      crear.push({ asignadoId: n.fila.trabajadorId, vehiculoId: n.vehiculoId, fecha: n.dia, horario: n.horario, areaId: areaDe(g), esTurnoExtra: n.esTurnoExtra })
     }
 
     startTransition(async () => {
@@ -411,6 +529,8 @@ export default function ProgramacionClient({
     .filter(({ g, filas }) => filas.length > 0 || !texto || normalizar(g.codigo).includes(texto))
 
   const columnas = dias.length + 3
+  // Celdas más grandes cuando hay pocos días; con muchos días se dejan compactas
+  const altoCelda = dias.length <= 7 ? 'h-10 text-sm' : dias.length <= 14 ? 'h-9 text-xs' : 'h-8 text-xs'
   return (
     <div className="space-y-5 pb-24">
       <PageHeading
@@ -438,8 +558,57 @@ export default function ProgramacionClient({
             <span className="flex items-center gap-1.5"><span className={`inline-flex h-6 w-8 items-center justify-center rounded border font-semibold ${CLASES_CELDA.descanso}`}>D</span> Descansa</span>
             <span className="flex items-center gap-1.5"><span className={`inline-flex h-6 w-8 items-center justify-center rounded font-semibold ${CLASES_CELDA.eliminar}`}>12</span> Se quitará al guardar</span>
             <span className="flex items-center gap-1.5"><span className={`inline-flex h-6 w-8 items-center justify-center rounded border ${CLASES_CELDA.otra}`}>A-1</span> Turno en otra unidad</span>
+            <span className="flex items-center gap-1.5"><span className={`inline-flex h-6 w-8 items-center justify-center rounded border font-semibold ${CLASES_EXTRA.guardado}`}>E</span> Turno extra</span>
+            <span className="flex items-center gap-1.5"><span className={`relative inline-flex h-6 w-8 items-center justify-center rounded border font-semibold ${CLASES_CELDA.guardado}`}>12<span className={`absolute -bottom-1.5 -left-1 rounded-sm px-0.5 text-[8px] leading-tight font-bold ${CLASES_INSIGNIA_EXTRA.guardado}`}>E</span></span> Doble jornada (turno + turno extra)</span>
             <span className="flex items-center gap-1.5"><span className={`relative inline-flex h-6 w-8 items-center justify-center rounded border font-semibold ${CLASES_CELDA.guardado}`}>12<span className="absolute -top-1.5 -right-1 rounded-sm bg-[#F59E0B] px-0.5 text-[8px] leading-tight font-bold text-white">+2h</span></span> Con horas extra (se registran en Horas extra)</span>
           </div>
+          {/* Qué se marca al hacer clic: turno normal o turno extra */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
+            <span id="prog-modo" className="text-xs font-semibold">Al hacer clic marcas:</span>
+            <div role="radiogroup" aria-labelledby="prog-modo" className="inline-flex rounded-md border border-border bg-card p-0.5">
+              {([
+                ['normal', '12', 'Turno normal'],
+                ['extra', 'E', 'Turno extra'],
+              ] as const).map(([valor, corto, texto]) => (
+                <button
+                  key={valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={modo === valor}
+                  onClick={() => setModo(valor)}
+                  className={`flex items-center gap-1.5 rounded px-3 py-1 text-xs font-medium transition-colors ${modo === valor ? (valor === 'extra' ? 'bg-[#5E35B1] text-white' : 'bg-primary text-primary-foreground') : 'text-muted-foreground hover:bg-muted'}`}
+                >
+                  {valor === 'extra' ? <Zap className="size-3.5" aria-hidden="true" /> : <span className="font-bold">{corto}</span>}
+                  {texto}
+                </button>
+              ))}
+            </div>
+            {modo === 'extra' && (
+              <>
+                <label className="flex items-center gap-1.5 text-xs font-medium">
+                  Horario del extra
+                  <select
+                    value={horarioExtraElegido}
+                    onChange={(e) => setHorarioExtraElegido(e.target.value)}
+                    className="h-8 rounded-md border border-input bg-card px-2 text-xs"
+                  >
+                    <option value={HORARIO_AUTO}>Automático (jornada contraria)</option>
+                    <optgroup label="Diurno">
+                      {HORARIOS_DIURNOS.map((h) => <option key={h} value={h}>{obtenerEtiquetaHorario(h)}</option>)}
+                    </optgroup>
+                    <optgroup label="Nocturno">
+                      {HORARIOS_NOCTURNOS.map((h) => <option key={h} value={h}>{obtenerEtiquetaHorario(h)}</option>)}
+                    </optgroup>
+                  </select>
+                </label>
+                <p className="basis-full text-xs text-muted-foreground">
+                  Marca el día en la unidad donde hará el turno extra (puede ser otra unidad). En automático se usa la jornada contraria a su turno de ese día sin que se traslape
+                  (ej. 06:00–18:00 → 18:00–06:00); si ese día descansa, se usa el horario de su fila. Las celdas que ya tienen turno extra se quitan con otro clic.
+                </p>
+              </>
+            )}
+          </div>
+
           <p className="text-xs text-muted-foreground">
             Haz clic en un día para cambiar entre <strong>12</strong> y <strong>D</strong>, o mantén presionado y arrastra para marcar varios. Con{' '}
             <Repeat className="inline size-3.5" aria-hidden="true" /> aplicas una rotación (ej. 4 días trabaja, 2 descansa). Los días pasados no se pueden cambiar.
@@ -461,13 +630,29 @@ export default function ProgramacionClient({
       )}
 
       {/* ── Cuadrícula ── */}
-      <Card className="p-0">
-        <div className="max-h-[calc(100dvh-220px)] overflow-auto rounded-[10px]">
-          <table className="w-max border-separate border-spacing-0 text-sm select-none">
+      {/* Sin overflow-hidden (como la Card) para que el encabezado de días quede fijo al bajar la página */}
+      <div className="rounded-xl bg-card text-sm text-card-foreground ring-1 ring-foreground/10 overflow-clip">
+        {desborda && (
+          <div
+            ref={barraRef}
+            onScroll={() => moverDesde(barraRef.current, contenedorRef.current)}
+            className="sticky top-0 z-40 overflow-x-auto border-b border-border bg-card"
+            aria-hidden="true"
+            title="Desplazar los días a los lados"
+          >
+            <div style={{ width: anchoTabla, height: 1 }} />
+          </div>
+        )}
+        <div
+          ref={contenedorRef}
+          onScroll={() => moverDesde(contenedorRef.current, barraRef.current)}
+          className={desborda ? 'overflow-x-auto' : ''}
+        >
+          <table ref={tablaRef} className="w-full border-separate border-spacing-0 text-sm select-none">
             <thead>
               <tr>
-                <th scope="col" className="sticky top-0 left-0 z-30 min-w-[210px] border-b border-r border-border bg-card px-3 py-2 text-left text-xs font-semibold">Nombre</th>
-                <th scope="col" className="sticky top-0 z-20 min-w-[120px] border-b border-border bg-card px-2 py-2 text-left text-xs font-semibold">Horario</th>
+                <th scope="col" className="sticky top-0 left-0 z-30 w-[210px] min-w-[210px] border-b border-r border-border bg-card px-3 py-2 text-left text-xs font-semibold">Nombre</th>
+                <th scope="col" className="sticky top-0 z-20 w-[130px] min-w-[130px] border-b border-border bg-card px-2 py-2 text-left text-xs font-semibold">Horario</th>
                 {dias.map((dia) => {
                   const ds = diaSemana(dia)
                   const finDeSemana = ds === 0 || ds === 6
@@ -477,14 +662,14 @@ export default function ProgramacionClient({
                       key={dia}
                       scope="col"
                       title={`${NOMBRES_DIA[ds]} ${formatearIsoCorto(dia)}`}
-                      className={`sticky top-0 z-20 w-10 min-w-10 border-b border-border px-0.5 py-1.5 text-center text-[10px] font-semibold leading-tight ${esHoy ? 'bg-primary text-primary-foreground' : finDeSemana ? 'bg-[#FDEEEF] text-[#C62828]' : 'bg-card text-muted-foreground'}`}
+                      className={`sticky top-0 z-20 min-w-10 border-b border-border px-0.5 py-1.5 text-center text-[10px] font-semibold leading-tight ${esHoy ? 'bg-primary text-primary-foreground' : finDeSemana ? 'bg-[#FDEEEF] text-[#C62828]' : 'bg-card text-muted-foreground'}`}
                     >
                       {DIAS_SEMANA[ds]}
                       <span className="block text-[13px] text-inherit">{Number(dia.slice(8))}</span>
                     </th>
                   )
                 })}
-                <th scope="col" className="sticky top-0 z-20 min-w-[52px] border-b border-l border-border bg-card px-2 py-2 text-center text-xs font-semibold" title="Días que trabaja en el periodo">Días</th>
+                <th scope="col" className="sticky top-0 z-20 w-[56px] min-w-[56px] border-b border-l border-border bg-card px-2 py-2 text-center text-xs font-semibold" title="Días que trabaja en el periodo">Días</th>
               </tr>
             </thead>
 
@@ -557,7 +742,7 @@ export default function ProgramacionClient({
                                   <Repeat className="size-3.5" />
                                 </Button>
                               )}
-                              {fila.origen === 'agregado' && !dias.some((d) => marcas.has(claveCelda(g.vehiculoId, fila.trabajadorId, d))) && (
+                              {fila.origen === 'agregado' && !dias.some((d) => { const c = claveCelda(g.vehiculoId, fila.trabajadorId, d); return marcas.normal.has(c) || marcas.extra.has(c) }) && (
                                 <Button type="button" variant="ghost" size="icon" className="size-7" title="Quitar de esta unidad" aria-label={`Quitar a ${fila.nombre} de ${g.codigo}`} onClick={() => setAgregados((prev) => ({ ...prev, [g.vehiculoId]: (prev[g.vehiculoId] ?? []).filter((id) => id !== fila.trabajadorId) }))}>
                                   <X className="size-3.5" />
                                 </Button>
@@ -583,39 +768,55 @@ export default function ProgramacionClient({
                           </select>
                         </td>
                         {dias.map((dia) => {
-                          const { estado, editable, existentes, otras } = estadoCelda(g, fila, dia)
-                          const clave = claveCelda(g.vehiculoId, fila.trabajadorId, dia)
+                          const { clave, normal, extra, normales, extras, marcaExtra, otras, editableNormal, editableExtra } = infoCelda(g, fila, dia)
+                          const editable = modo === 'extra' ? editableExtra : editableNormal
+                          const activa = modo === 'extra' ? extra : normal
                           const error = errores.get(clave)
                           const pasado = dia < hoyIso
-                          if (esTrabajo(estado)) diasTrabajo++
+                          if (trabaja(normal) || trabaja(extra)) diasTrabajo++
                           const fechaTexto = `${NOMBRES_DIA[diaSemana(dia)]} ${formatearIsoCorto(dia)}`
                           const minutosExtra = horasExtra[`${fila.trabajadorId}|${dia}`] ?? 0
                           const textoExtra = minutosExtra > 0 ? ` · horas extra: ${formatearDuracion(minutosExtra)}` : ''
-                          const detalle =
-                            estado === 'guardado' ? `trabaja ${existentes.map((t) => `${obtenerEtiquetaHorario(t.horario)} · ${t.areaNombre}${t.esTurnoExtra ? ' · turno extra' : ''}${t.esCupoExtra ? ' · cupo extra' : ''}`).join(' y ')}`
-                            : estado === 'nuevo' ? `trabaja ${obtenerEtiquetaHorario(horario)} (nuevo, sin guardar)`
-                            : estado === 'eliminar' ? 'se quitará el turno al guardar'
-                            : estado === 'otra' ? `tiene turno en la unidad ${otras.map((t) => `${t.vehiculoCodigo} (${obtenerEtiquetaHorario(t.horario)})`).join(', ')}`
-                            : 'descansa'
-                          const contenido =
-                            estado === 'otra' ? otras[0].vehiculoCodigo
-                            : estado === 'descanso' ? (pasado ? '·' : 'D')
-                            : existentes.length > 1 ? '12+' : '12'
+                          const describir = (lista: TurnoCelda[]) =>
+                            lista.map((t) => `${obtenerEtiquetaHorario(t.horario)} · ${t.areaNombre}${t.esCupoExtra ? ' · cupo extra' : ''}`).join(' y ')
+                          const partes: string[] = []
+                          if (normal === 'guardado') partes.push(`trabaja ${describir(normales)}`)
+                          if (normal === 'nuevo') partes.push(`trabaja ${obtenerEtiquetaHorario(horario)} (nuevo, sin guardar)`)
+                          if (normal === 'eliminar') partes.push('se quitará el turno al guardar')
+                          if (extra === 'guardado') partes.push(`turno extra ${describir(extras)}`)
+                          if (extra === 'nuevo' && marcaExtra?.tipo === 'crear') {
+                            partes.push(`turno extra ${obtenerEtiquetaHorario(horarioDelExtra(g.vehiculoId, fila, dia, marcaExtra.horario))} (nuevo, sin guardar)`)
+                          }
+                          if (extra === 'eliminar') partes.push('se quitará el turno extra al guardar')
+                          if (otras.length > 0) partes.push(`tiene turno en la unidad ${otras.map((t) => `${t.vehiculoCodigo} (${obtenerEtiquetaHorario(t.horario)}${t.esTurnoExtra ? ', extra' : ''})`).join(', ')}`)
+                          const detalle = partes.join('; ') || 'descansa'
+                          // Lo que se ve: el turno normal manda; si solo hay extra, la celda es morada con «E»
+                          const [claseCelda, contenido] =
+                            normal !== 'vacio' ? [CLASES_CELDA[normal], '12']
+                            : extra !== 'vacio' ? [CLASES_EXTRA[extra], 'E']
+                            : otras.length > 0 ? [CLASES_CELDA.otra, otras[0].vehiculoCodigo]
+                            : [CLASES_CELDA.descanso, pasado ? '·' : 'D']
+                          const insigniaExtra = normal !== 'vacio' && extra !== 'vacio' ? extra : null
                           return (
                             <td key={dia} className={`border-b border-border p-0.5 ${diaSemana(dia) === 0 ? 'border-r border-r-border' : ''}`}>
                               <button
                                 type="button"
                                 data-dia={dia}
-                                aria-pressed={esTrabajo(estado)}
+                                aria-pressed={trabaja(activa)}
                                 aria-disabled={!editable}
                                 aria-label={`${fila.nombre}, ${fechaTexto}: ${detalle}${textoExtra}${error ? `. Error: ${error}` : ''}`}
                                 title={`${fechaTexto}: ${detalle}${textoExtra}${error ? `\n⚠ ${error}` : ''}`}
                                 onPointerDown={(e) => alPresionar(e, g, fila, dia)}
                                 onPointerEnter={() => alEntrar(g, fila, dia)}
                                 onClick={(e) => alClic(e, g, fila, dia)}
-                                className={`relative flex h-8 w-9 items-center justify-center rounded border text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${CLASES_CELDA[estado]} ${editable ? 'cursor-pointer hover:brightness-95' : 'cursor-not-allowed'} ${pasado ? 'opacity-45' : ''} ${error ? 'ring-2 ring-destructive ring-offset-1' : ''}`}
+                                className={`relative flex ${altoCelda} w-full min-w-9 items-center justify-center rounded border font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${claseCelda} ${editable ? 'cursor-pointer hover:brightness-95' : 'cursor-not-allowed'} ${pasado ? 'opacity-45' : ''} ${error ? 'ring-2 ring-destructive ring-offset-1' : ''}`}
                               >
                                 {contenido}
+                                {insigniaExtra && (
+                                  <span aria-hidden="true" className={`absolute -bottom-1.5 -left-1 rounded-sm px-0.5 text-[8px] leading-tight font-bold ${CLASES_INSIGNIA_EXTRA[insigniaExtra]}`}>
+                                    E
+                                  </span>
+                                )}
                                 {minutosExtra > 0 && (
                                   <span aria-hidden="true" className="absolute -top-1.5 -right-1 rounded-sm bg-[#F59E0B] px-0.5 text-[8px] leading-tight font-bold text-white no-underline">
                                     +{minutosExtra % 60 === 0 ? minutosExtra / 60 : (minutosExtra / 60).toFixed(1)}h
@@ -655,13 +856,14 @@ export default function ProgramacionClient({
             })}
           </table>
         </div>
-      </Card>
+      </div>
 
       {/* ── Barra de guardado ── */}
       {hayCambios && (
         <div className="sticky bottom-3 z-40 flex flex-col gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-[0_12px_40px_#102d4a30] sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm">
-            <strong>{resumen.crear}</strong> {resumen.crear === 1 ? 'turno nuevo' : 'turnos nuevos'} ·{' '}
+            <strong>{resumen.crear}</strong> {resumen.crear === 1 ? 'turno nuevo' : 'turnos nuevos'}
+            {resumen.extras > 0 && <span className="text-[#5E35B1]"> ({resumen.extras} {resumen.extras === 1 ? 'turno extra' : 'turnos extra'})</span>} ·{' '}
             <strong>{resumen.eliminar}</strong> {resumen.eliminar === 1 ? 'turno a quitar' : 'turnos a quitar'}
             <span className="text-muted-foreground"> · sin guardar</span>
           </p>
@@ -686,7 +888,10 @@ export default function ProgramacionClient({
             </DialogDescription>
           </DialogHeader>
           <ul className="space-y-1 text-sm">
-            <li>Turnos nuevos: <strong>{resumen.crear}</strong></li>
+            <li>
+              Turnos nuevos: <strong>{resumen.crear}</strong>
+              {resumen.extras > 0 && <> (de ellos <strong>{resumen.extras}</strong> {resumen.extras === 1 ? 'turno extra' : 'turnos extra'})</>}
+            </li>
             <li>Turnos que se quitan: <strong>{resumen.eliminar}</strong></li>
           </ul>
           {unidadesSinArea.length > 0 && (
@@ -733,8 +938,8 @@ export default function ProgramacionClient({
             const { grupo, fila } = patronPara
             aplicar((s) => {
               dias.forEach((dia, i) => {
-                const trabaja = decidir(i)
-                if (trabaja !== null) fijarCelda(s, grupo, fila, dia, trabaja)
+                const trabajaDia = decidir(i)
+                if (trabajaDia !== null) fijarCelda(s, grupo, fila, dia, trabajaDia, 'normal')
               })
             })
             setPatronPara(null)
