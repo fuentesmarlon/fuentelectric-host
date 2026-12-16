@@ -677,7 +677,7 @@ test('Programación por unidad: periods, rotation pattern and validation plan re
   ])
   const areas = new Map([['a1', { id: 'a1', nombre: 'Escuintla', estado: 'Activo' }]])
   const existente = { id: 't1', asignadoId: 'w1', vehiculoId: 'v1', fecha: '2026-12-12', tipoTurno: 'DIURNO', horario: 'DIURNO_07_19', esTurnoExtra: false, asignadoNombre: 'Uno', areaNombre: 'Escuintla', vehiculoCodigo: 'A-111', comentario: null }
-  const nuevo = (asignadoId, extra = {}) => ({ asignadoId, vehiculoId: 'v1', fecha: '2026-12-12', horario: 'DIURNO_07_19', areaId: 'a1', ...extra })
+  const nuevo = (asignadoId, extra = {}) => ({ asignadoId, vehiculoId: 'v1', fecha: '2026-12-12', horario: 'DIURNO_07_19', areaId: 'a1', esTurnoExtra: false, ...extra })
   const plan = (crear, opciones = {}) => p.planificarProgramacion({
     crear, eliminarIds: [], existentes: [existente], trabajadores, vehiculos, areas, permitirCupoExtra: false, hoyIso: '2026-12-11', ...opciones,
   })
@@ -706,8 +706,32 @@ test('Programación por unidad: periods, rotation pattern and validation plan re
   assert.match(plan([nuevo('w2', { fecha: '2026-12-10' })]).errores[0].motivo, /ya pasó/)
   assert.match(plan([nuevo('w5')]).errores[0].motivo, /Vacaciones/)
   assert.match(plan([], { eliminarIds: ['t1'], hoyIso: '2026-12-13' }).errores[0].motivo, /ya pasó/)
-  // La doble jornada (diurno + nocturno) no se crea desde la cuadrícula: requiere turno extra
+  // Doble jornada: sin marcar turno extra no se puede; marcado como extra sí (en otra unidad o en la misma)
   assert.match(plan([nuevo('w1', { vehiculoId: 'v2', horario: 'NOCTURNO_19_07' })]).errores[0].motivo, /turno extra/)
+  r = plan([nuevo('w1', { vehiculoId: 'v2', horario: 'NOCTURNO_19_07', esTurnoExtra: true })])
+  assert.equal(r.errores.length, 0)
+  assert.equal(`${r.crear[0].tipoTurno}/${r.crear[0].esTurnoExtra}`, 'NOCTURNO/true')
+  assert.equal(plan([nuevo('w1', { horario: 'NOCTURNO_19_07', esTurnoExtra: true })]).errores.length, 0)
+  // ...pero el extra no puede traslaparse con su turno (07–19 termina después de las 18:00)
+  assert.match(plan([nuevo('w1', { horario: 'NOCTURNO_18_06', esTurnoExtra: true })]).errores[0].motivo, /se traslapa/)
+  // ...ni caer en la misma jornada que ya trabaja
+  assert.match(plan([nuevo('w1', { esTurnoExtra: true })]).errores[0].motivo, /ya tiene un turno diurno/)
+  // Turno normal y turno extra nuevos el mismo día (ninguno guardado todavía)
+  r = plan([nuevo('w2', { horario: 'NOCTURNO_19_07', esTurnoExtra: true }), nuevo('w2')])
+  assert.equal(r.errores.length, 0)
+  assert.equal(r.crear.map((c) => `${c.tipoTurno}:${c.esTurnoExtra}`).join(), 'DIURNO:false,NOCTURNO:true')
+  // Extra en su día de descanso (sin otro turno ese día)
+  assert.equal(plan([nuevo('w3', { esTurnoExtra: true })]).errores.length, 0)
+  // El extra también cuenta para el cupo de la unidad en su jornada
+  assert.match(plan([nuevo('w2'), nuevo('w3'), nuevo('w4', { esTurnoExtra: true })]).errores[0].motivo, /capacidad máxima/)
+
+  // Horario propuesto para el extra: jornada contraria, el más pegado sin traslaparse
+  assert.equal(
+    ['DIURNO_06_18', 'DIURNO_07_19', 'DIURNO_08_20', 'DIURNO_09_21', 'NOCTURNO_18_06', 'NOCTURNO_19_07', 'NOCTURNO_21_09']
+      .map((h) => p.horarioExtraAutomatico(h, 'DIURNO_07_19')).join(),
+    'NOCTURNO_18_06,NOCTURNO_19_07,NOCTURNO_20_08,NOCTURNO_21_09,DIURNO_06_18,DIURNO_07_19,DIURNO_09_21',
+  )
+  assert.equal(p.horarioExtraAutomatico(null, 'NOCTURNO_20_08'), 'NOCTURNO_20_08')
 })
 
 test('Programación por unidad: the save action is admin-only, validates input and saves all-or-nothing with audit', async () => {
@@ -749,6 +773,7 @@ test('Programación por unidad: the save action is admin-only, validates input a
   })
   assert.equal(r.ok, true)
   assert.equal(`${r.creados}/${r.eliminados}`, '1/1')
+  assert.equal(escrito.creados[0].esTurnoExtra, false)
   assert.equal(escrito.borrados.join(), 't-old')
   assert.equal(escrito.creados[0].asignadoNombre, 'Dos')
   assert.equal(escrito.creados[0].fecha.toISOString(), '2099-01-05T12:00:00.000Z')
@@ -756,6 +781,20 @@ test('Programación por unidad: the save action is admin-only, validates input a
   assert.equal(escrito.creados[0].registradoPor, 'Test admin')
   assert.equal(escrito.auditoria.map((a) => a.accion).join(), 'CREACION,ELIMINACION')
   assert.ok(invalidated.includes('/tableros/programacion'))
+
+  // Turno extra desde la cuadrícula: se guarda marcado como extra y queda en la auditoría
+  assert.match((await guardarProgramacion({ crear: [{ asignadoId: 'w2', vehiculoId: 'v1', fecha: '2099-01-05', horario: 'DIURNO_07_19', areaId: 'a1', esTurnoExtra: 'si' }], eliminarIds: [] })).mensaje, /no son válidos/)
+  escrito.creados.length = 0
+  escrito.auditoria.length = 0
+  const extra = await guardarProgramacion({
+    crear: [{ asignadoId: 'w2', vehiculoId: 'v1', fecha: '2099-01-05', horario: 'NOCTURNO_19_07', areaId: 'a1', esTurnoExtra: true }],
+    eliminarIds: [],
+  })
+  assert.equal(extra.ok, true)
+  assert.match(extra.mensaje, /1 turno creado \(1 turno extra\)/)
+  assert.equal(`${escrito.creados[0].tipoTurno}/${escrito.creados[0].esTurnoExtra}`, 'NOCTURNO/true')
+  assert.equal(escrito.auditoria[0].esTurnoExtra, true)
+  assert.match(escrito.auditoria[0].comentario, /Turno extra/)
 })
 
 test('Horas extra sueltas: duration, daily cap, date window and overlap with shifts', async () => {

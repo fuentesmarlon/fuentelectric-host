@@ -33,10 +33,11 @@ function leerEntrada(entrada: unknown): { crear: TurnoNuevoProgramacion[]; elimi
   const nuevos: TurnoNuevoProgramacion[] = []
   for (const item of crear) {
     if (!item || typeof item !== 'object') return null
-    const { asignadoId, vehiculoId, fecha, horario, areaId } = item as Record<string, unknown>
+    const { asignadoId, vehiculoId, fecha, horario, areaId, esTurnoExtra } = item as Record<string, unknown>
     if (!esTexto(asignadoId) || !esTexto(vehiculoId) || !esTexto(areaId) || !esTexto(fecha, 10) || !esTexto(horario)) return null
     if (!shiftDate(fecha) || !HORARIOS.has(horario)) return null
-    nuevos.push({ asignadoId, vehiculoId, fecha, horario, areaId })
+    if (esTurnoExtra !== undefined && typeof esTurnoExtra !== 'boolean') return null
+    nuevos.push({ asignadoId, vehiculoId, fecha, horario, areaId, esTurnoExtra: esTurnoExtra === true })
   }
   if (!eliminarIds.every((id) => esTexto(id))) return null
 
@@ -120,7 +121,7 @@ export async function guardarProgramacion(entrada: unknown): Promise<ResultadoPr
               areaNombre: c.areaNombre,
               vehiculoId: c.vehiculoId,
               vehiculoCodigo: c.vehiculoCodigo,
-              esTurnoExtra: false,
+              esTurnoExtra: c.esTurnoExtra,
               esCupoExtra: c.esCupoExtra,
             })),
           })
@@ -136,8 +137,8 @@ export async function guardarProgramacion(entrada: unknown): Promise<ResultadoPr
               vehiculoPlaca: c.vehiculoCodigo,
               tipoTurno: c.tipoTurno,
               hora: c.horario,
-              esTurnoExtra: false,
-              comentario: `[Programación por unidad · ${textoFecha(c.fecha)}]${c.esCupoExtra ? ' Cupo extra' : ''}`,
+              esTurnoExtra: c.esTurnoExtra,
+              comentario: `[Programación por unidad · ${textoFecha(c.fecha)}]${c.esTurnoExtra ? ' Turno extra' : ''}${c.esCupoExtra ? ' Cupo extra' : ''}`,
               usuarioResponsable: admin.nombre,
               accion: AccionSnapshot.CREACION,
             })),
@@ -155,7 +156,7 @@ export async function guardarProgramacion(entrada: unknown): Promise<ResultadoPr
           ],
         })
 
-        return { ok: true as const, creados: plan.crear.length, eliminados: plan.eliminar.length }
+        return { ok: true as const, creados: plan.crear.length, extras: plan.crear.filter((c) => c.esTurnoExtra).length, eliminados: plan.eliminar.length }
       },
       { maxWait: 10_000, timeout: 120_000 },
     )
@@ -171,7 +172,8 @@ export async function guardarProgramacion(entrada: unknown): Promise<ResultadoPr
     revalidatePath('/tableros/programacion')
 
     const partes = [
-      resultado.creados > 0 && `${resultado.creados} ${resultado.creados === 1 ? 'turno creado' : 'turnos creados'}`,
+      resultado.creados > 0 &&
+        `${resultado.creados} ${resultado.creados === 1 ? 'turno creado' : 'turnos creados'}${resultado.extras > 0 ? ` (${resultado.extras} ${resultado.extras === 1 ? 'turno extra' : 'turnos extra'})` : ''}`,
       resultado.eliminados > 0 && `${resultado.eliminados} ${resultado.eliminados === 1 ? 'turno eliminado' : 'turnos eliminados'}`,
     ].filter(Boolean)
     return { ok: true, creados: resultado.creados, eliminados: resultado.eliminados, mensaje: `Programación guardada: ${partes.join(' y ') || 'sin cambios'}.` }
