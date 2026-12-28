@@ -350,6 +350,25 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
                 </div>
               </div>
 
+              {/* Nombres que no eran idénticos y se reconocieron por parecido */}
+              {resultado.nombresAproximados && resultado.nombresAproximados.length > 0 && (
+                <div className="rounded-xl border border-sky-200 bg-white p-3.5 space-y-2 max-h-56 overflow-y-auto">
+                  <p className="text-xs font-bold text-sky-800 uppercase tracking-wider">
+                    Nombres reconocidos por parecido ({resultado.nombresAproximados.length}) · revíselos
+                  </p>
+                  <ul className="space-y-1 text-xs text-slate-700">
+                    {resultado.nombresAproximados.map((n) => (
+                      <li key={n.escrito} className="flex flex-wrap items-center gap-x-2 rounded-lg border border-sky-100 bg-sky-50/70 px-2 py-1.5">
+                        <span className="font-mono">{n.escrito}</span>
+                        <span aria-hidden="true">→</span>
+                        <span className="font-semibold">{n.reconocido}</span>
+                        <span className="text-slate-500">({n.filas} {n.filas === 1 ? 'fila' : 'filas'})</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {/* Lista de Errores por fila */}
               {resultado.errores.length > 0 && (
                 <div className="rounded-xl border border-rose-200 bg-white p-3.5 space-y-2 max-h-56 overflow-y-auto">

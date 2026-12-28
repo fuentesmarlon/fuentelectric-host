@@ -189,9 +189,9 @@
 <ol class="pasos">
   <li>En <strong>Asignación de turnos</strong>, pulse <span class="ui">Carga Masiva (Excel)</span>.</li>
   <li>Pulse <span class="ui">Descargar Plantilla (.xlsx)</span>. Descárguela cada vez: trae en una segunda hoja los trabajadores, unidades y áreas disponibles <em>hoy</em>.</li>
-  <li>Llene una fila por turno, copiando los nombres exactos de la hoja de catálogos.</li>
+  <li>Llene una fila por turno. Los nombres no tienen que ser exactos: si vienen sin tildes, abreviados o con alguna letra distinta (ej. «BRYAN LOPEZ» por «Brayan López», o «PEDRO AJCOT» por «Pedro Ortíz Ajcot»), el sistema los reconoce por parecido.</li>
   <li>Vuelva al sistema, elija el archivo y cómo tratar los duplicados (ver tabla).</li>
-  <li>Pulse <span class="ui">Importar Turnos</span>. Al terminar verá cuántos turnos se crearon, actualizaron u omitieron, y la lista de filas con error y su motivo.</li>
+  <li>Pulse <span class="ui">Importar Turnos</span>. Al terminar verá cuántos turnos se crearon, actualizaron u omitieron, la lista de <strong>nombres reconocidos por parecido</strong> (revísela) y las filas con error con su motivo.</li>
   <li>Corrija en el Excel solo las filas con error y súbalo de nuevo.</li>
 </ol>
 </div>
@@ -199,11 +199,11 @@
   <thead><tr><th style="width:24%">Columna</th><th>Qué escribir</th></tr></thead>
   <tbody>
     <tr><td>FECHA</td><td>AAAA-MM-DD (ej. 2026-11-20). También se acepta DD/MM/AAAA.</td></tr>
-    <tr><td>TRABAJADOR</td><td>Nombre completo tal como está en el sistema.</td></tr>
-    <tr><td>VEHICULO</td><td>Código de la unidad (ej. A-111).</td></tr>
-    <tr><td>AREA</td><td>Nombre del área.</td></tr>
+    <tr><td>TRABAJADOR</td><td>Nombre y al menos un apellido. Se reconoce aunque falten tildes, segundos nombres o apellidos, o haya letras cambiadas. Si el parecido no es claro (por ejemplo, mismo nombre con otro apellido, o dos personas igual de parecidas en distintas unidades), la fila no se importa y el error sugiere a quién quiso poner. Una sola palabra («SUPLENTE») no se acepta.</td></tr>
+    <tr><td>VEHICULO</td><td>Código de la unidad (ej. A-111; también A111 o A 111).</td></tr>
+    <tr><td>AREA</td><td>Nombre del área (sin importar tildes ni mayúsculas).</td></tr>
     <tr><td>TIPO_TURNO</td><td>DIURNO o NOCTURNO.</td></tr>
-    <tr><td>HORARIO</td><td>Por ejemplo 07:00 - 19:00 o 07-19.</td></tr>
+    <tr><td>HORARIO</td><td>Por ejemplo 07:00 - 19:00, 07-19, «19:00 A 07:00» o «7 a 19». Debe ser uno de los horarios del sistema, en horas en punto.</td></tr>
     <tr><td>TURNO_EXTRA</td><td>SI o NO.</td></tr>
     <tr><td>COMENTARIO</td><td>Opcional.</td></tr>
   </tbody>
