@@ -445,3 +445,72 @@ test('Dashboard: periodos de turnos (hoy por defecto, mañana, semana, mes y un 
   assert.equal(describirRango(p({}, hoy)), 'jueves 5 de noviembre')
   assert.equal(describirRango(p({ periodo: 'semana' }, hoy)), 'del lunes 2 de noviembre al domingo 8 de noviembre')
 })
+
+test('Nombres casi iguales: se reconocen por parecido, sin adivinar cuando hay duda', () => {
+  const { buscarNombre, jaroWinkler, normalizarNombre } = loadModule('src/lib/coincidencia-nombres.ts')
+  assert.equal(normalizarNombre('  José   PÉREZ. '), 'jose perez')
+  assert.equal(jaroWinkler('martha', 'marhta').toFixed(3), '0.961') // valor clásico de referencia
+  const catalogo = [
+    { id: '1', nombre: 'Brayan Gómez', vehiculoId: 'v-1' },
+    { id: '2', nombre: 'Ana Lucía Torres Paz', vehiculoId: 'v-1' },
+    { id: '3', nombre: 'Walter Mejía', vehiculoId: 'v-2' },
+    { id: '4', nombre: 'Luis Alberto Cruz', vehiculoId: 'v-1' },
+    { id: '5', nombre: 'Luis Fernando Cruz', vehiculoId: 'v-2' },
+    { id: '6', nombre: 'Jonathan Ríos', vehiculoId: 'v-2' },
+  ]
+  const nombre = (escrito, vehiculo) => {
+    const r = buscarNombre(escrito, catalogo, vehiculo)
+    return r.tipo === 'ninguno' ? `ninguno:${r.sugerencias.map((s) => s.nombre).join('/')}` : `${r.tipo}:${r.candidato.nombre}`
+  }
+  assert.equal(nombre('BRAYAN GOMEZ'), 'exacto:Brayan Gómez') // solo cambian tildes y mayúsculas
+  assert.equal(nombre('BRYAN GOMEZ'), 'aproximado:Brayan Gómez') // letra de menos
+  assert.equal(nombre('JHONATAN RIOS'), 'aproximado:Jonathan Ríos') // letras cambiadas
+  assert.equal(nombre('ANA TORRES'), 'aproximado:Ana Lucía Torres Paz') // nombre abreviado
+  assert.equal(nombre('TORRES ANA'), 'aproximado:Ana Lucía Torres Paz') // en otro orden
+  // Mismo nombre, distinto apellido: NO se confunde; solo se sugiere
+  assert.equal(nombre('WALTER SOBERANIS'), 'ninguno:Walter Mejía')
+  // Empate entre dos personas: decide la unidad de la fila; sin unidad no se adivina
+  assert.equal(nombre('LUIS CRUZ', 'v-2'), 'aproximado:Luis Fernando Cruz')
+  assert.equal(nombre('LUIS CRUZ'), 'ninguno:Luis Alberto Cruz/Luis Fernando Cruz')
+  // Una sola palabra no identifica a nadie
+  assert.equal(nombre('SUPLENTE'), 'ninguno:')
+  assert.equal(nombre('Walter'), 'ninguno:')
+})
+
+test('procesarBufferExcel reconoce nombres, unidades, áreas y horarios escritos a mano', async () => {
+  const creados = []
+  const mockPrisma = {
+    trabajador: { findMany: async () => [
+      { id: 't-1', nombre: 'Brayan Gómez', disponibilidad: 'Activo', vehiculoId: 'v-1' },
+      { id: 't-2', nombre: 'Ana Lucía Torres Paz', disponibilidad: 'Activo', vehiculoId: 'v-1' },
+      { id: 't-3', nombre: 'Walter Mejía', disponibilidad: 'Activo', vehiculoId: 'v-1' },
+    ] },
+    vehiculo: { findMany: async () => [{ id: 'v-1', codigo: 'A-111', noPersonas: 3 }] },
+    area: { findMany: async () => [{ id: 'a-1', nombre: 'Escuintla Líniero frío' }] },
+    turnoDiario: { findMany: async () => [], createMany: async ({ data }) => { creados.push(...data); return { count: data.length } } },
+    snapshotTurno: { createMany: async ({ data }) => ({ count: data.length }) },
+  }
+  const { procesarBufferExcel, parsearHorario } = loadModule('src/lib/carga-masiva.ts', { prisma: mockPrisma })
+  assert.equal(parsearHorario('19:00 A 07:00'), 'NOCTURNO_19_07')
+  assert.equal(parsearHorario('06;00 a 18:00'), 'DIURNO_06_18')
+  assert.equal(parsearHorario('8 a 20'), 'DIURNO_08_20')
+  assert.equal(parsearHorario('07:30 a 19:30'), null)
+  assert.equal(parsearHorario('10:00 a 22:00'), null)
+
+  const workbook = new ExcelJS.Workbook()
+  const sheet = workbook.addWorksheet('Carga_Turnos')
+  sheet.addRow(['FECHA', 'TRABAJADOR', 'VEHICULO', 'AREA', 'TIPO_TURNO', 'HORARIO', 'TURNO_EXTRA', 'COMENTARIO'])
+  sheet.addRow(['2099-01-05', 'BRYAN GOMEZ', 'A111', 'ESCUINTLA LINIERO FRIO', 'NOCTURNO', '19:00 A 07:00', 'NO', ''])
+  sheet.addRow(['2099-01-06', 'BRYAN GOMEZ', 'a-111', 'escuintla líniero frío', 'NOCTURNO', '19:00 A 07:00', 'NO', ''])
+  sheet.addRow(['2099-01-05', 'ANA TORRES', 'A-111', 'Escuintla Líniero frío', 'DIURNO', '06;00 a 18:00', 'NO', ''])
+  sheet.addRow(['2099-01-05', 'WALTER SOBERANIS', 'A-111', 'Escuintla Líniero frío', 'DIURNO', 'DIURNO_07_19', 'NO', ''])
+  const res = await procesarBufferExcel(Buffer.from(await workbook.xlsx.writeBuffer()), 'Admin Tester', 'omitir')
+
+  assert.equal(res.creados, 3)
+  assert.equal(creados.map((c) => `${c.asignadoNombre}|${c.horario}|${c.vehiculoCodigo}|${c.areaNombre}`).join(';'),
+    'Brayan Gómez|NOCTURNO_19_07|A-111|Escuintla Líniero frío;Brayan Gómez|NOCTURNO_19_07|A-111|Escuintla Líniero frío;Ana Lucía Torres Paz|DIURNO_06_18|A-111|Escuintla Líniero frío')
+  assert.equal(res.nombresAproximados.map((n) => `${n.escrito}→${n.reconocido}×${n.filas}`).join(';'),
+    'BRYAN GOMEZ→Brayan Gómez×2;ANA TORRES→Ana Lucía Torres Paz×1')
+  assert.equal(res.errores.length, 1)
+  assert.match(res.errores[0].motivo, /no encontrado.*¿Quiso decir «Walter Mejía»\?/)
+})

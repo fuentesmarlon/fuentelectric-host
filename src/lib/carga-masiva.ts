@@ -10,10 +10,12 @@ import {
   type TurnoDelDia,
 } from '@/lib/reglas-turno'
 import {
+  RANGO_HORARIO,
   esHorarioValidoParaTipoTurno,
   horariosCompatiblesEnMismoDia,
   obtenerEtiquetaHorario,
 } from '@/lib/horarios-turno'
+import { buscarNombre, normalizarNombre } from '@/lib/coincidencia-nombres'
 import ExcelJS from 'exceljs'
 import { format } from 'date-fns'
 
@@ -48,6 +50,14 @@ export interface ResultadoCargaMasiva {
   actualizados: number
   omitidos: number
   errores: ErrorFila[]
+  /** Nombres del Excel que no eran idénticos y se reconocieron por parecido (para revisarlos). */
+  nombresAproximados?: NombreAproximado[]
+}
+
+export interface NombreAproximado {
+  escrito: string
+  reconocido: string
+  filas: number
 }
 
 // Formas aceptadas de escribir el horario en el Excel (se comparan en minúsculas).
@@ -90,6 +100,27 @@ const horarioMap: Record<string, HorarioBase> = {
 function normalizarTexto(txt: unknown): string {
   if (txt === null || txt === undefined) return ''
   return String(txt).trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+/** Código de unidad sin espacios ni guiones: "A-111", "a 111" y "A111" son la misma. */
+const compactarCodigo = (txt: unknown) => normalizarTexto(txt).replace(/[^a-z0-9]/g, '')
+
+/**
+ * Horario escrito de cualquier forma razonable: además de las del mapa, "19:00 A 07:00",
+ * "06;00 a 18:00", "7 a 19", "20h - 8h"... Se toma la hora de entrada y la de salida y
+ * se busca el horario del catálogo que coincide (las horas deben ser en punto).
+ */
+export function parsearHorario(valor: unknown): HorarioBase | null {
+  const texto = normalizarTexto(valor)
+  if (!texto) return null
+  if (horarioMap[texto]) return horarioMap[texto]
+  const m = texto.match(/^(\d{1,2})\s*(?:[:;.,h]\s*(\d{2}))?\s*(?:h|hrs?|horas)?\s*(?:a|al|-|–|—|hasta)\s*(\d{1,2})\s*(?:[:;.,h]\s*(\d{2}))?\s*(?:h|hrs?|horas)?$/)
+  if (!m) return null
+  if ((m[2] && m[2] !== '00') || (m[4] && m[4] !== '00')) return null
+  const inicio = Number(m[1])
+  const fin = Number(m[3])
+  const encontrado = Object.entries(RANGO_HORARIO).find(([, r]) => r.inicio === inicio && r.fin % 24 === fin)
+  return encontrado ? (encontrado[0] as HorarioBase) : null
 }
 
 function parsearFechaExcel(valor: unknown): string | null {
@@ -165,7 +196,7 @@ export async function procesarBufferExcel(
   // 1. Cargamos catálogos en memoria en paralelo
   const [dbTrabajadores, dbVehiculos, dbAreas] = await Promise.all([
     prisma.trabajador.findMany({
-      select: { id: true, nombre: true, disponibilidad: true, puesto: true },
+      select: { id: true, nombre: true, disponibilidad: true, puesto: true, vehiculoId: true },
     }),
     prisma.vehiculo.findMany({
       select: { id: true, codigo: true, noPersonas: true, estado: true },
@@ -175,23 +206,39 @@ export async function procesarBufferExcel(
     }),
   ])
 
-  const mapTrabajadores = new Map<string, { id: string; nombre: string; disponibilidad: string; puesto: string | null }>()
-  for (const t of dbTrabajadores) {
-    const info = { id: t.id, nombre: t.nombre, disponibilidad: t.disponibilidad, puesto: t.puesto ?? null }
-    mapTrabajadores.set(t.id, info)
-    mapTrabajadores.set(normalizarTexto(t.nombre), info)
+  type InfoTrabajador = { id: string; nombre: string; disponibilidad: string; puesto: string | null; vehiculoId: string | null }
+  const listaTrabajadores: InfoTrabajador[] = dbTrabajadores.map((t) => ({
+    id: t.id, nombre: t.nombre, disponibilidad: t.disponibilidad, puesto: t.puesto ?? null, vehiculoId: t.vehiculoId ?? null,
+  }))
+  const porIdTrabajador = new Map(listaTrabajadores.map((t) => [t.id, t]))
+
+  // El nombre del Excel se busca primero por id, luego idéntico (sin tildes ni mayúsculas)
+  // y, si no, por parecido (lib/coincidencia-nombres). Se recuerda por nombre y unidad.
+  const memoTrabajador = new Map<string, ReturnType<typeof buscarNombre<InfoTrabajador>>>()
+  const aproximados = new Map<string, NombreAproximado>()
+  const resolverTrabajador = (valor: unknown, vehiculoId: string | null) => {
+    const porId = porIdTrabajador.get(String(valor ?? '').trim())
+    if (porId) return { tipo: 'exacto' as const, candidato: porId, puntaje: 1 }
+    const llave = `${normalizarNombre(valor)}|${vehiculoId ?? ''}`
+    let resultado = memoTrabajador.get(llave)
+    if (!resultado) {
+      resultado = buscarNombre(String(valor ?? ''), listaTrabajadores, vehiculoId)
+      memoTrabajador.set(llave, resultado)
+    }
+    return resultado
   }
 
   const mapVehiculos = new Map<string, { id: string; codigo: string; noPersonas: number; estado?: string }>()
   for (const v of dbVehiculos) {
     mapVehiculos.set(v.id, { id: v.id, codigo: v.codigo, noPersonas: v.noPersonas, estado: v.estado })
-    mapVehiculos.set(normalizarTexto(v.codigo), { id: v.id, codigo: v.codigo, noPersonas: v.noPersonas, estado: v.estado })
+    mapVehiculos.set(compactarCodigo(v.codigo), { id: v.id, codigo: v.codigo, noPersonas: v.noPersonas, estado: v.estado })
   }
 
   const mapAreas = new Map<string, { id: string; nombre: string; estado?: string }>()
   for (const a of dbAreas) {
     mapAreas.set(a.id, { id: a.id, nombre: a.nombre, estado: a.estado })
-    mapAreas.set(normalizarTexto(a.nombre), { id: a.id, nombre: a.nombre, estado: a.estado })
+    // Sin distinguir tildes ni mayúsculas ("ESCUINTLA LINIERO FRIO" = "Escuintla Líniero frío")
+    mapAreas.set(normalizarNombre(a.nombre), { id: a.id, nombre: a.nombre, estado: a.estado })
   }
 
   // 2. Identificar índices de columnas a partir de la fila 1
@@ -250,11 +297,23 @@ export async function procesarBufferExcel(
 
     // B. Trabajador
     const rawTrabajador = row.getCell(colIndex.trabajador).value
-    const trabajadorKey = normalizarTexto(rawTrabajador)
-    const trabajador = mapTrabajadores.get(trabajadorKey)
-    if (!trabajador) {
-      errores.push({ fila: r, motivo: `Trabajador no encontrado en el sistema (${String(rawTrabajador ?? '')}).` })
+    // La unidad de la fila ayuda a desempatar nombres parecidos
+    const unidadDeLaFila = mapVehiculos.get(compactarCodigo(row.getCell(colIndex.vehiculo).value))
+    const busqueda = resolverTrabajador(rawTrabajador, unidadDeLaFila?.id ?? null)
+    if (busqueda.tipo === 'ninguno') {
+      const sugerencias = busqueda.sugerencias.map((t) => `«${t.nombre}»`).join(', ')
+      errores.push({
+        fila: r,
+        motivo: `Trabajador no encontrado en el sistema (${String(rawTrabajador ?? '')}).${sugerencias ? ` ¿Quiso decir ${sugerencias}? Escriba el nombre como está registrado.` : ''}`,
+      })
       continue
+    }
+    const trabajador = busqueda.candidato
+    if (busqueda.tipo === 'aproximado') {
+      const escrito = String(rawTrabajador ?? '').trim()
+      const previo = aproximados.get(escrito)
+      if (previo) previo.filas++
+      else aproximados.set(escrito, { escrito, reconocido: trabajador.nombre, filas: 1 })
     }
 
     const motivoTrabajador = motivoTrabajadorNoDisponible(trabajador)
@@ -265,8 +324,7 @@ export async function procesarBufferExcel(
 
     // C. Vehículo
     const rawVehiculo = row.getCell(colIndex.vehiculo).value
-    const vehiculoKey = normalizarTexto(rawVehiculo)
-    const vehiculo = mapVehiculos.get(vehiculoKey)
+    const vehiculo = mapVehiculos.get(compactarCodigo(rawVehiculo))
     if (!vehiculo) {
       errores.push({ fila: r, motivo: `Vehículo '${String(rawVehiculo ?? '')}' no encontrado en el catálogo de unidades.` })
       continue
@@ -279,8 +337,7 @@ export async function procesarBufferExcel(
 
     // D. Área
     const rawArea = row.getCell(colIndex.area).value
-    const areaKey = normalizarTexto(rawArea)
-    const area = mapAreas.get(areaKey)
+    const area = mapAreas.get(String(rawArea ?? '').trim()) ?? mapAreas.get(normalizarNombre(rawArea))
     if (!area) {
       errores.push({ fila: r, motivo: `Área operativa '${String(rawArea ?? '')}' no existe en el sistema.` })
       continue
@@ -302,8 +359,7 @@ export async function procesarBufferExcel(
     }
 
     // F. Horario
-    const rawHorario = normalizarTexto(row.getCell(colIndex.horario).value)
-    const horario = horarioMap[rawHorario]
+    const horario = parsearHorario(row.getCell(colIndex.horario).value)
     if (!horario || !esHorarioValidoParaTipoTurno(tipoTurno, horario)) {
       errores.push({ fila: r, motivo: `Horario base inválido o incompatible con ${tipoTurno} ('${String(row.getCell(colIndex.horario).value ?? '')}'). Consulte la pestaña de catálogos.` })
       continue
@@ -380,6 +436,7 @@ export async function procesarBufferExcel(
       actualizados: 0,
       omitidos: 0,
       errores,
+      nombresAproximados: [...aproximados.values()],
     }
   }
 
@@ -635,5 +692,6 @@ export async function procesarBufferExcel(
     actualizados,
     omitidos,
     errores,
+    nombresAproximados: [...aproximados.values()],
   }
 }
