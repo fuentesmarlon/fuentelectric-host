@@ -375,14 +375,14 @@ test('PDF and Excel responses contain valid binary files, corporate schedule mat
   }
 })
 
-test('Las sesiones de administrador caducan a la hora en acciones y API', async () => {
+test('Las sesiones de administrador caducan a las 4 horas en acciones y API', async () => {
   const hace = minutos => new Date(Date.now() - minutos * 60 * 1000).toISOString()
 
-  const vigente = harness({ user: { id: 'admin-test', last_sign_in_at: hace(50) } }).load('src/lib/auth.ts')
+  const vigente = harness({ user: { id: 'admin-test', last_sign_in_at: hace(230) } }).load('src/lib/auth.ts')
   assert.equal((await vigente.verificarAdmin()).ok, true)
   assert.equal((await vigente.verificarAdminApi()).ok, true)
 
-  const vencida = harness({ user: { id: 'admin-test', last_sign_in_at: hace(61) } }).load('src/lib/auth.ts')
+  const vencida = harness({ user: { id: 'admin-test', last_sign_in_at: hace(241) } }).load('src/lib/auth.ts')
   const accion = await vencida.verificarAdmin()
   assert.equal(accion.ok, false)
   assert.match(accion.error, /expirado/)
@@ -390,12 +390,12 @@ test('Las sesiones de administrador caducan a la hora en acciones y API', async 
   assert.equal(api.ok, false)
   assert.equal(api.respuesta.status, 401)
 
-  // El superadministrador tiene la misma hora; un trabajador sigue dentro de sus 30 días
+  // El superadministrador tiene las mismas 4 horas; un trabajador sigue dentro de sus 30 días
   const { sesionExpirada, duracionSesionSeg } = vigente
-  assert.equal(sesionExpirada(hace(61), 'SUPERADMIN'), true)
-  assert.equal(sesionExpirada(hace(59), 'SUPERADMIN'), false)
-  assert.equal(duracionSesionSeg('ADMIN'), 3600)
-  assert.equal(sesionExpirada(hace(61), 'TRABAJADOR'), false)
+  assert.equal(sesionExpirada(hace(241), 'SUPERADMIN'), true)
+  assert.equal(sesionExpirada(hace(239), 'SUPERADMIN'), false)
+  assert.equal(duracionSesionSeg('ADMIN'), 14400)
+  assert.equal(sesionExpirada(hace(241), 'TRABAJADOR'), false)
   assert.equal(sesionExpirada(hace(31 * 24 * 60), 'TRABAJADOR'), true)
 })
 

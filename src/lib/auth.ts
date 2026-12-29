@@ -4,7 +4,7 @@ import { createClient } from '@/utils/supabase/server'
 import { esAdministrador, esSuperadmin } from '@/lib/roles'
 
 // Tiempos de vida de sesión por rol
-export const DURACION_SESION_ADMIN_SEG = 60 * 60 // 1 hora (administradores y superadministradores)
+export const DURACION_SESION_ADMIN_SEG = 4 * 60 * 60 // 4 horas (administradores y superadministradores)
 export const DURACION_SESION_TRABAJADOR_SEG = 30 * 24 * 60 * 60 // 30 días (1 mes)
 
 /** Cuánto dura la sesión de un rol, en segundos. */

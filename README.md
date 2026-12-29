@@ -79,7 +79,7 @@ pnpm test        # tests (node:test, sin conexión a la base de datos)
 
 * Las fechas "de hoy" se calculan en hora de Guatemala (`America/Guatemala`), aunque el servidor corra en UTC.
 * Roles (`src/lib/roles.ts`): `TRABAJADOR` (solo consulta), `ADMIN` (turnos y catálogos) y `SUPERADMIN` (además, cuentas de acceso en `/tableros/cuentas`).
-* Sesiones: 1 hora para administradores y superadministradores (entran con contraseña o código) y 30 días para trabajadores (solo código), verificadas en el servidor.
+* Sesiones: 4 horas para administradores y superadministradores (entran con contraseña o código) y 30 días para trabajadores (solo código), verificadas en el servidor.
 * Cambio de contraseña obligatorio: el superadministrador puede marcar una cuenta de administrador para que, al entrar, elija una contraseña nueva antes de usar el panel (`/cambiar-contrasena`, columna `Usuario.debeCambiarContrasena`).
 * El inicio de sesión limita los intentos y el envío de códigos por correo/IP (límite en memoria por instancia).
 
