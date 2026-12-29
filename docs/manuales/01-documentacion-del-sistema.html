@@ -96,8 +96,8 @@
 <table>
   <thead><tr><th style="width:22%">Rol</th><th style="width:30%">Cómo entra</th><th>Qué puede hacer</th></tr></thead>
   <tbody>
-    <tr><td><strong>Superadministrador</strong></td><td>Igual que el administrador. La sesión dura <strong>1 hora</strong>.</td><td>Todo lo del administrador y, además, crear, editar y eliminar las cuentas de acceso.</td></tr>
-    <tr><td><strong>Administrador</strong></td><td>Correo y, a su elección, su contraseña o un código de 6 dígitos que llega al correo. La sesión dura <strong>1 hora</strong>.</td><td>Todo: ver el Dashboard, asignar, editar y eliminar turnos, carga masiva por Excel, administrar trabajadores, áreas y vehículos, consultar el historial y exportar reportes.</td></tr>
+    <tr><td><strong>Superadministrador</strong></td><td>Igual que el administrador. La sesión dura <strong>4 horas</strong>.</td><td>Todo lo del administrador y, además, crear, editar y eliminar las cuentas de acceso.</td></tr>
+    <tr><td><strong>Administrador</strong></td><td>Correo y, a su elección, su contraseña o un código de 6 dígitos que llega al correo. La sesión dura <strong>4 horas</strong>.</td><td>Todo: ver el Dashboard, asignar, editar y eliminar turnos, carga masiva por Excel, administrar trabajadores, áreas y vehículos, consultar el historial y exportar reportes.</td></tr>
     <tr><td><strong>Trabajador</strong></td><td>Correo y un código de 6 dígitos que llega al correo. La sesión dura <strong>30 días</strong>.</td><td>Solo consulta: ve el Dashboard con los turnos del día, la semana, el mes o una fecha elegida. No puede modificar nada.</td></tr>
   </tbody>
 </table>
@@ -207,7 +207,7 @@
 <ul>
   <li>Solo entra quien tiene una cuenta registrada. Sin sesión, cualquier dirección del sistema lleva a la pantalla de inicio de sesión.</li>
   <li>Cada página y cada acción vuelven a comprobar en el servidor el rol y la vigencia de la sesión; ocultar un botón no es la única protección.</li>
-  <li>Las sesiones caducan: 1 hora para administradores y superadministradores, y 30 días para trabajadores.</li>
+  <li>Las sesiones caducan: 4 horas para administradores y superadministradores, y 30 días para trabajadores.</li>
   <li>El inicio de sesión limita los intentos y el envío de códigos para frenar abusos.</li>
   <li>La base de datos tiene activada la seguridad por filas (RLS) y solo el servidor de la aplicación tiene acceso a ella.</li>
   <li>Los errores se registran en Sentry sin datos personales (sin IP, cookies ni encabezados).</li>

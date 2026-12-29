@@ -13,7 +13,7 @@ import { esAdministrador } from '@/lib/roles'
 
 // Inicio de sesión. Depende del rol guardado en la tabla Usuario (ver lib/roles.ts):
 //  - ADMIN y SUPERADMIN: eligen entre su contraseña de Supabase o un código por correo.
-//    La sesión dura 1 hora.
+//    La sesión dura 4 horas.
 //  - TRABAJADOR: solo código de 6 dígitos por correo (enviado con Resend). La sesión dura 30 días.
 // Las duraciones están en lib/auth.ts y se revisan en el servidor en cada página.
 //
@@ -255,7 +255,7 @@ export async function reenviarCodigoOtp(emailRaw: string): Promise<{ ok: boolean
 
 /**
  * Valida el código de acceso y abre la sesión con la duración de su rol
- * (30 días trabajador, 1 hora administradores).
+ * (30 días trabajador, 4 horas administradores).
  */
 export async function verificarCodigoOtp(
   emailRaw: string,
@@ -305,7 +305,7 @@ export async function verificarCodigoOtp(
 }
 
 /**
- * Inicio de sesión con contraseña (administradores y superadministradores). Sesión de 1 hora.
+ * Inicio de sesión con contraseña (administradores y superadministradores). Sesión de 4 horas.
  */
 export async function loginAdmin(formData: FormData) {
   const email = (formData.get('email') as string)?.trim().toLowerCase()

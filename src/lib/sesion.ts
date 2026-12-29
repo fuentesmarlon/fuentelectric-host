@@ -50,7 +50,7 @@ export async function requerirSesionVigente(): Promise<SesionActual> {
   if (sesionExpirada(sesion.lastSignInAt, sesion.rol)) {
     const mensaje =
       esAdministrador(sesion.rol)
-        ? 'Tu sesión ha expirado (límite de 1 hora). Vuelve a iniciar sesión.'
+        ? 'Tu sesión ha expirado (límite de 4 horas). Vuelve a iniciar sesión.'
         : 'Tu sesión ha caducado (límite de 30 días). Por favor solicita un nuevo código.'
     redirect(`/login?expirada=1&error=${encodeURIComponent(mensaje)}`)
   }
@@ -59,7 +59,7 @@ export async function requerirSesionVigente(): Promise<SesionActual> {
 }
 
 /**
- * Para páginas: exige sesión iniciada y vigente (1 hora administradores / 30 días trabajador).
+ * Para páginas: exige sesión iniciada y vigente (4 horas administradores / 30 días trabajador).
  * Una sesión caducada se envía a /login?expirada=1, donde el middleware la cierra
  * (un Server Component no puede borrar cookies; el middleware sí).
  * Si el superadministrador pidió un cambio de contraseña, no deja ver nada hasta hacerlo.

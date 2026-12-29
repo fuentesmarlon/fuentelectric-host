@@ -5,7 +5,7 @@
 //   TRABAJADOR  · solo consulta el Dashboard. Entra con código por correo (sesión de 30 días).
 //   ADMIN       · gestiona turnos, trabajadores, áreas, vehículos y reportes.
 //   SUPERADMIN  · todo lo de ADMIN y además crea, edita y elimina cuentas de acceso.
-// ADMIN y SUPERADMIN eligen al entrar entre contraseña o código (sesión de 1 hora).
+// ADMIN y SUPERADMIN eligen al entrar entre contraseña o código (sesión de 4 horas).
 
 // `import type` para que este archivo se pueda usar también en el navegador.
 import type { RolUsuario } from '@prisma/client'
