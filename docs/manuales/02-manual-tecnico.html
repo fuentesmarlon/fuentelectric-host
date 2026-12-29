@@ -230,8 +230,8 @@ pnpm db:migrate</code></pre></li>
 <table>
   <thead><tr><th style="width:22%">Rol</th><th>Permisos y forma de entrar</th></tr></thead>
   <tbody>
-    <tr><td><code>SUPERADMIN</code></td><td>Todo lo de <code>ADMIN</code> y además la sección <strong>Cuentas de acceso</strong>. Contraseña o código; sesión de 1 hora.</td></tr>
-    <tr><td><code>ADMIN</code></td><td>Turnos, catálogos e historial. Contraseña o código; sesión de 1 hora.</td></tr>
+    <tr><td><code>SUPERADMIN</code></td><td>Todo lo de <code>ADMIN</code> y además la sección <strong>Cuentas de acceso</strong>. Contraseña o código; sesión de 4 horas.</td></tr>
+    <tr><td><code>ADMIN</code></td><td>Turnos, catálogos e historial. Contraseña o código; sesión de 4 horas.</td></tr>
     <tr><td><code>TRABAJADOR</code></td><td>Solo el Dashboard. Solo código; sesión de 30 días.</td></tr>
   </tbody>
 </table>
@@ -265,7 +265,7 @@ pnpm db:migrate</code></pre></li>
 <table>
   <thead><tr><th style="width:42%">Valor</th><th>Dónde</th></tr></thead>
   <tbody>
-    <tr><td>Duración de la sesión (1 hora administradores / 30 días trabajador)</td><td><code>src/lib/auth.ts</code></td></tr>
+    <tr><td>Duración de la sesión (4 horas administradores / 30 días trabajador)</td><td><code>src/lib/auth.ts</code></td></tr>
     <tr><td>Intentos de inicio de sesión y códigos por correo</td><td>Constantes al inicio de <code>src/app/login/actions.ts</code></td></tr>
     <tr><td>Diseño y texto del correo con el código</td><td><code>enviarCorreoOtp</code> en <code>src/app/login/actions.ts</code></td></tr>
   </tbody>
@@ -322,7 +322,7 @@ pnpm db:migrate</code></pre></li>
   <tbody>
     <tr><td>Un trabajador no recibe el código</td><td>Correo mal escrito, en spam, o falla de Resend.</td><td>Revise la carpeta de spam y Resend → <em>Emails</em>. Compruebe que el correo esté en <code>Usuario</code> en minúsculas y que exista en Supabase Auth.</td></tr>
     <tr><td>“No se encontró ninguna cuenta asociada…”</td><td>Falta la fila en <code>Usuario</code>.</td><td>Créela (sección 10).</td></tr>
-    <tr><td>El admin vuelve al login seguido</td><td>La sesión de administrador dura 1 hora.</td><td>Es lo esperado. Se ajusta en <code>src/lib/auth.ts</code>.</td></tr>
+    <tr><td>El admin vuelve al login seguido</td><td>La sesión de administrador dura 4 horas.</td><td>Es lo esperado. Se ajusta en <code>src/lib/auth.ts</code>.</td></tr>
     <tr><td>Una persona no aparece al asignar turnos</td><td>No está <em>Activo</em>, o su puesto está en la lista de no asignables.</td><td>Revise su estado y cómo está escrito su puesto en Trabajadores.</td></tr>
     <tr><td><code>typecheck</code> marca un error en <code>estados-vehiculo.ts</code> tras cambiar de rama</td><td>El cliente de Prisma quedó generado con otra versión del esquema.</td><td><code>pnpm prisma generate</code> y repetir.</td></tr>
     <tr><td>Error en producción después de publicar</td><td>Falta aplicar una migración, o un error de código.</td><td><code>pnpm db:status</code>; si falta, <code>pnpm db:migrate</code>. Si no, revise Sentry y, si es urgente, vuelva a la versión anterior en Vercel.</td></tr>
