@@ -50,8 +50,8 @@ export async function requerirSesionVigente(): Promise<SesionActual> {
   if (sesionExpirada(sesion.lastSignInAt, sesion.rol)) {
     const mensaje =
       esAdministrador(sesion.rol)
-        ? 'Tu sesión ha expirado (límite de 4 horas). Vuelve a iniciar sesión.'
-        : 'Tu sesión ha caducado (límite de 30 días). Por favor solicita un nuevo código.'
+        ? 'Tu sesión ha expirado. Vuelve a iniciar sesión.'
+        : 'Tu sesión ha caducado. Por favor solicita un nuevo código.'
     redirect(`/login?expirada=1&error=${encodeURIComponent(mensaje)}`)
   }
 
