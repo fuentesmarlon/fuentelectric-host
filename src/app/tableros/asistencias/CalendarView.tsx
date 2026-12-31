@@ -130,7 +130,7 @@ export function CalendarView({
   return (
     <div className="space-y-4">
       {/* Barra de control: Mes actual, Filtros rápidos y Navegación */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-border bg-white p-3.5 shadow-xs">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-border bg-card p-3.5 shadow-xs">
         {/* Controles de Mes */}
         <div className="flex items-center gap-2">
           <Button
@@ -143,7 +143,7 @@ export function CalendarView({
             <ChevronLeft className="size-4" />
           </Button>
 
-          <h2 className="text-base sm:text-lg font-bold text-[#002b49] min-w-[160px] text-center capitalize tracking-tight">
+          <h2 className="text-base sm:text-lg font-bold text-(--marca-titulo) min-w-[160px] text-center capitalize tracking-tight">
             {format(currentMonth, 'MMMM yyyy', { locale: es })}
           </h2>
 
@@ -161,7 +161,7 @@ export function CalendarView({
             variant="ghost"
             size="sm"
             onClick={irAHoy}
-            className="text-xs font-semibold text-[#004884] hover:bg-sky-50"
+            className="text-xs font-semibold text-(--marca-enlace) hover:bg-sky-50"
           >
             Hoy
           </Button>
@@ -222,7 +222,7 @@ export function CalendarView({
       </div>
 
       {/* Cuadrícula del Calendario */}
-      <div className="overflow-hidden rounded-xl border border-border bg-white shadow-xs">
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         {/* Cabecera de días de la semana */}
         <div className="grid grid-cols-7 border-b border-border bg-slate-50/90 text-center text-[11px] font-bold text-slate-600">
           {DIAS_SEMANA.map((dia, i) => (
@@ -250,7 +250,7 @@ export function CalendarView({
               <div
                 key={day.toISOString()}
                 className={`group relative min-h-[115px] sm:min-h-[135px] p-1.5 transition-colors flex flex-col justify-between ${
-                  !esMesActual ? 'bg-slate-50/50 text-slate-300' : 'bg-white hover:bg-slate-50/60'
+                  !esMesActual ? 'bg-slate-50/50 text-slate-300' : 'bg-card hover:bg-slate-50/60'
                 }`}
               >
                 {/* Cabecera del día */}
@@ -258,7 +258,7 @@ export function CalendarView({
                   <span
                     className={`inline-flex items-center justify-center text-xs font-semibold size-6 rounded-full ${
                       esDiaActual
-                        ? 'bg-[#003B63] text-white shadow-xs font-bold'
+                        ? 'bg-[#003B63] dark:bg-(--marca-solido) text-white shadow-xs font-bold'
                         : !esMesActual
                         ? 'text-slate-300'
                         : 'text-slate-700'
@@ -272,7 +272,7 @@ export function CalendarView({
                       type="button"
                       onClick={() => onSelectFecha(fechaKey)}
                       title={`Programar turno para ${format(day, 'dd/MM/yyyy')}`}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 text-slate-400 hover:text-[#004884] rounded-md hover:bg-slate-100"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 text-slate-400 hover:text-(--marca-enlace) rounded-md hover:bg-slate-100"
                     >
                       <Plus className="size-3.5" />
                     </button>
@@ -285,7 +285,7 @@ export function CalendarView({
                     const esNocturno = t.tipoTurno === 'NOCTURNO'
 
                     const chipStyle = esNocturno
-                      ? 'bg-slate-800 text-white border-slate-700 hover:bg-slate-700'
+                      ? 'bg-[#1d293d] text-white border-[#314158] hover:bg-[#314158] dark:bg-[#3A4A68] dark:border-[#50648A] dark:hover:bg-[#475A7E]'
                       : 'bg-sky-50 text-sky-900 border-sky-200 hover:bg-sky-100'
 
                     const nombreTrabajador = t.asignadoNombre ?? t.asignado?.nombre ?? 'Sin asignar'
@@ -313,7 +313,7 @@ export function CalendarView({
                       >
                         <span className="truncate flex items-center gap-1">
                           {esNocturno ? (
-                            <Moon className="size-2.5 shrink-0 text-sky-300" />
+                            <Moon className="size-2.5 shrink-0 text-[#74d4ff]" />
                           ) : (
                             <Sun className="size-2.5 shrink-0 text-amber-500" />
                           )}
@@ -351,7 +351,7 @@ export function CalendarView({
                     <button
                       type="button"
                       onClick={() => setDiaDetalle(day)}
-                      className="text-[10px] font-medium text-slate-400 hover:text-[#004884] transition-colors"
+                      className="text-[10px] font-medium text-slate-400 hover:text-(--marca-enlace) transition-colors"
                     >
                       {turnosDelDia.length} {turnosDelDia.length === 1 ? 'turno' : 'turnos'}
                     </button>
@@ -372,7 +372,7 @@ export function CalendarView({
             Diurno
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-slate-800" />
+            <span className="size-2.5 rounded-full bg-[#1d293d] dark:bg-[#6B80A8]" />
             Nocturno
           </span>
           <span className="inline-flex items-center gap-1">
@@ -389,8 +389,8 @@ export function CalendarView({
       <Dialog open={Boolean(diaDetalle)} onOpenChange={(open) => !open && setDiaDetalle(null)}>
         <DialogContent className="max-w-xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg text-[#002b49]">
-              <CalendarIcon className="size-5 text-[#004884]" />
+            <DialogTitle className="flex items-center gap-2 text-lg text-(--marca-titulo)">
+              <CalendarIcon className="size-5 text-(--marca-enlace)" />
               <span>
                 Turnos del {diaDetalle ? format(diaDetalle, "EEEE, dd 'de' MMMM yyyy", { locale: es }) : ''}
               </span>
@@ -414,10 +414,10 @@ export function CalendarView({
                       onSelectTurno(t)
                     }
                   }}
-                  className={`rounded-xl border border-slate-200/90 bg-white p-3 transition-all flex items-center justify-between gap-3 ${
+                  className={`rounded-xl border border-slate-200/90 bg-card p-3 transition-all flex items-center justify-between gap-3 ${
                     turnoPasado
                       ? 'opacity-90 cursor-default'
-                      : 'cursor-pointer hover:border-[#004884] hover:shadow-sm'
+                      : 'cursor-pointer hover:border-(--marca-enlace) hover:shadow-sm'
                   }`}
                 >
                   <div className="space-y-1 min-w-0">
@@ -438,7 +438,7 @@ export function CalendarView({
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-                      <span className="inline-flex items-center gap-1 text-[#004884] font-medium">
+                      <span className="inline-flex items-center gap-1 text-(--marca-enlace) font-medium">
                         <Truck className="size-3" />
                         {t.vehiculoCodigo ?? t.vehiculo?.codigo ?? 'Sin vehículo'}
                       </span>

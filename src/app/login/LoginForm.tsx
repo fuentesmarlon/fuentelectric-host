@@ -197,7 +197,7 @@ export function LoginForm({ initialError, error }: LoginFormProps) {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="personal@fuentelectric.com"
                 disabled={isPending}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#004884] focus:outline-none focus:ring-4 focus:ring-sky-100/70 transition-all shadow-xs disabled:opacity-60"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-card pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-(--marca-enlace) focus:outline-none focus:ring-4 focus:ring-sky-100/70 transition-all shadow-xs disabled:opacity-60"
               />
             </div>
             <p className="text-[11px] text-slate-400 pt-0.5">
@@ -242,7 +242,7 @@ export function LoginForm({ initialError, error }: LoginFormProps) {
               <button
                 type="button"
                 onClick={() => cambiarPaso('EMAIL')}
-                className="text-[11px] font-medium text-slate-500 hover:text-[#004884] hover:underline"
+                className="text-[11px] font-medium text-slate-500 hover:text-(--marca-enlace) hover:underline"
               >
                 Cambiar correo
               </button>
@@ -270,7 +270,7 @@ export function LoginForm({ initialError, error }: LoginFormProps) {
                 autoFocus
                 autoComplete="current-password"
                 placeholder="••••••••"
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#004884] focus:outline-none focus:ring-4 focus:ring-sky-100/70 transition-all shadow-xs"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-card pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-(--marca-enlace) focus:outline-none focus:ring-4 focus:ring-sky-100/70 transition-all shadow-xs"
               />
               <button
                 type="button"
@@ -299,7 +299,7 @@ export function LoginForm({ initialError, error }: LoginFormProps) {
           <div className="flex items-center gap-3 text-[11px] text-slate-400" aria-hidden="true">
             <span className="h-px flex-1 bg-slate-200" />o<span className="h-px flex-1 bg-slate-200" />
           </div>
-          <button type="button" onClick={handleUsarCodigo} disabled={isPending} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-[#004884] hover:bg-slate-50 hover:border-[#004884]/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-100 disabled:opacity-60 disabled:cursor-not-allowed transition-all">
+          <button type="button" onClick={handleUsarCodigo} disabled={isPending} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-card px-4 text-sm font-semibold text-(--marca-enlace) hover:bg-slate-50 hover:border-(--marca-enlace)/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-100 disabled:opacity-60 disabled:cursor-not-allowed transition-all">
             {isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Mail className="size-4" />}
             <span>{isPending ? 'Enviando código…' : 'Recibir un código por correo'}</span>
           </button>
@@ -321,7 +321,7 @@ export function LoginForm({ initialError, error }: LoginFormProps) {
               <button
                 type="button"
                 onClick={() => cambiarPaso('EMAIL')}
-                className="text-[11px] font-medium text-slate-500 hover:text-[#004884] hover:underline"
+                className="text-[11px] font-medium text-slate-500 hover:text-(--marca-enlace) hover:underline"
               >
                 Cambiar correo
               </button>
@@ -359,7 +359,7 @@ export function LoginForm({ initialError, error }: LoginFormProps) {
                 }}
                 placeholder="• • • • • • • •"
                 disabled={isPending}
-                className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-center font-mono text-xl font-bold tracking-[0.35em] text-slate-900 placeholder:text-slate-300 focus:border-[#004884] focus:outline-none focus:ring-4 focus:ring-sky-100/70 transition-all shadow-xs disabled:opacity-60"
+                className="h-12 w-full rounded-xl border border-slate-200 bg-card pl-10 pr-4 text-center font-mono text-xl font-bold tracking-[0.35em] text-slate-900 placeholder:text-slate-300 focus:border-(--marca-enlace) focus:outline-none focus:ring-4 focus:ring-sky-100/70 transition-all shadow-xs disabled:opacity-60"
               />
             </div>
             <p className="text-[11px] text-slate-400 text-left pt-0.5">
@@ -381,7 +381,7 @@ export function LoginForm({ initialError, error }: LoginFormProps) {
                 type="button"
                 onClick={handleReenviarOtp}
                 disabled={isPending}
-                className="inline-flex items-center gap-1 font-semibold text-[#004884] hover:underline disabled:opacity-50"
+                className="inline-flex items-center gap-1 font-semibold text-(--marca-enlace) hover:underline disabled:opacity-50"
               >
                 <RotateCcw className="size-3" />
                 Reenviar nuevo código
@@ -408,7 +408,7 @@ export function LoginForm({ initialError, error }: LoginFormProps) {
           </button>
 
           {puedeUsarContrasena && (
-            <button type="button" onClick={() => cambiarPaso('PASSWORD_STEP')} disabled={isPending} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-[#004884] hover:bg-slate-50 hover:border-[#004884]/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-100 disabled:opacity-60 disabled:cursor-not-allowed transition-all">
+            <button type="button" onClick={() => cambiarPaso('PASSWORD_STEP')} disabled={isPending} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-card px-4 text-sm font-semibold text-(--marca-enlace) hover:bg-slate-50 hover:border-(--marca-enlace)/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-100 disabled:opacity-60 disabled:cursor-not-allowed transition-all">
               <Lock className="size-4" />
               <span>Usar mi contraseña</span>
             </button>

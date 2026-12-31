@@ -104,7 +104,7 @@ export default async function TableroPage({ searchParams }: { searchParams: Prom
                   type="date"
                   defaultValue={rango.periodo === 'dia' ? rango.desde : ''}
                   required
-                  className="h-8 rounded-md border border-border bg-white px-2 text-sm text-foreground"
+                  className="h-8 rounded-md border border-border bg-card px-2 text-sm text-foreground"
                 />
               </label>
               <Button type="submit" size="sm" variant={rango.periodo === 'dia' ? 'default' : 'outline'}>

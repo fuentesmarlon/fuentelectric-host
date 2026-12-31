@@ -113,7 +113,7 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
               <FileSpreadsheet className="size-5" />
             </span>
             <div>
-              <DialogTitle className="text-xl font-bold text-[#002b49]">
+              <DialogTitle className="text-xl font-bold text-(--marca-titulo)">
                 Carga Masiva de Turnos desde Excel
               </DialogTitle>
               <DialogDescription className="text-sm text-muted-foreground mt-0.5">
@@ -128,8 +128,8 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
           <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-[#002b49] flex items-center gap-1.5">
-                  <Download className="size-4 text-[#004884]" />
+                <p className="text-sm font-semibold text-(--marca-titulo) flex items-center gap-1.5">
+                  <Download className="size-4 text-(--marca-enlace)" />
                   Paso 1: Descarga la plantilla oficial
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -140,7 +140,7 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
                 asChild
                 variant="outline"
                 size="sm"
-                className="shrink-0 bg-white hover:bg-sky-100/50 border-sky-300 text-[#004884] font-semibold"
+                className="shrink-0 bg-card hover:bg-sky-100/50 border-sky-300 text-(--marca-enlace) font-semibold"
               >
                 <a href="/api/asistencias/plantilla" download="plantilla_carga_turnos_fuentelectric.xlsx">
                   <Download className="size-4 mr-1.5" />
@@ -153,7 +153,7 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
           {/* Formulario de Carga */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="excel-file" className="text-sm font-semibold text-[#002b49]">
+              <Label htmlFor="excel-file" className="text-sm font-semibold text-(--marca-titulo)">
                 Paso 2: Selecciona el archivo completado
               </Label>
               <div
@@ -161,7 +161,7 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
                 className={`flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-xl cursor-pointer transition-colors ${
                   archivo
                     ? 'border-emerald-500 bg-emerald-50/40'
-                    : 'border-slate-300 hover:border-[#004884] bg-slate-50/50 hover:bg-slate-50'
+                    : 'border-slate-300 hover:border-(--marca-enlace) bg-slate-50/50 hover:bg-slate-50'
                 }`}
               >
                 <input
@@ -201,8 +201,8 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
                 <label
                   className={`flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors ${
                     modoDuplicados === 'omitir'
-                      ? 'border-[#004884] bg-sky-50 text-[#002b49] font-medium'
-                      : 'border-border bg-white text-muted-foreground'
+                      ? 'border-(--marca-enlace) bg-sky-50 text-(--marca-titulo) font-medium'
+                      : 'border-border bg-card text-muted-foreground'
                   }`}
                 >
                   <input
@@ -211,7 +211,7 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
                     value="omitir"
                     checked={modoDuplicados === 'omitir'}
                     onChange={() => setModoDuplicados('omitir')}
-                    className="mt-0.5 text-[#004884]"
+                    className="mt-0.5 text-(--marca-enlace)"
                   />
                   <div>
                     <span className="block font-semibold">Omitir duplicados (Recomendado)</span>
@@ -224,8 +224,8 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
                 <label
                   className={`flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors ${
                     modoDuplicados === 'sobrescribir'
-                      ? 'border-[#004884] bg-sky-50 text-[#002b49] font-medium'
-                      : 'border-border bg-white text-muted-foreground'
+                      ? 'border-(--marca-enlace) bg-sky-50 text-(--marca-titulo) font-medium'
+                      : 'border-border bg-card text-muted-foreground'
                   }`}
                 >
                   <input
@@ -234,7 +234,7 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
                     value="sobrescribir"
                     checked={modoDuplicados === 'sobrescribir'}
                     onChange={() => setModoDuplicados('sobrescribir')}
-                    className="mt-0.5 text-[#004884]"
+                    className="mt-0.5 text-(--marca-enlace)"
                   />
                   <div>
                     <span className="block font-semibold">Sobrescribir existentes</span>
@@ -250,10 +250,10 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
                     type="checkbox"
                     checked={permitirCupoExtra}
                     onChange={(e) => setPermitirCupoExtra(e.target.checked)}
-                    className="mt-0.5 rounded border-slate-300 text-[#004884]"
+                    className="mt-0.5 rounded border-slate-300 text-(--marca-enlace)"
                   />
                   <span>
-                    <strong className="font-semibold text-[#002b49]">
+                    <strong className="font-semibold text-(--marca-titulo)">
                       Permitir más de 3 personas por vehículo (Cupo extra)
                     </strong>
                     <span className="block text-[11px] text-muted-foreground">
@@ -288,7 +288,7 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
               <Button
                 type="submit"
                 disabled={!archivo || isPending}
-                className="bg-[#002b49] hover:bg-[#001d32] text-white min-w-[140px]"
+                className="bg-(--marca-solido) hover:bg-(--marca-solido-hover) text-white min-w-[140px]"
               >
                 {isPending ? (
                   <>
@@ -328,21 +328,21 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
 
                   {/* Resumen numérico */}
                   <div className="flex flex-wrap gap-2 pt-2">
-                    <Badge variant="outline" className="bg-white/80 border-emerald-300 text-emerald-800 font-semibold">
+                    <Badge variant="outline" className="bg-card/80 border-emerald-300 text-emerald-800 font-semibold">
                       ✓ {resultado.creados} Creados
                     </Badge>
                     {resultado.actualizados > 0 && (
-                      <Badge variant="outline" className="bg-white/80 border-blue-300 text-blue-800 font-semibold">
+                      <Badge variant="outline" className="bg-card/80 border-blue-300 text-blue-800 font-semibold">
                         ↻ {resultado.actualizados} Actualizados
                       </Badge>
                     )}
                     {resultado.omitidos > 0 && (
-                      <Badge variant="outline" className="bg-white/80 border-slate-300 text-slate-700 font-semibold">
+                      <Badge variant="outline" className="bg-card/80 border-slate-300 text-slate-700 font-semibold">
                         ⊘ {resultado.omitidos} Omitidos (duplicados)
                       </Badge>
                     )}
                     {resultado.errores.length > 0 && (
-                      <Badge variant="outline" className="bg-white/80 border-rose-300 text-rose-800 font-semibold">
+                      <Badge variant="outline" className="bg-card/80 border-rose-300 text-rose-800 font-semibold">
                         ✗ {resultado.errores.length} Filas con error
                       </Badge>
                     )}
@@ -352,7 +352,7 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
 
               {/* Nombres que no eran idénticos y se reconocieron por parecido */}
               {resultado.nombresAproximados && resultado.nombresAproximados.length > 0 && (
-                <div className="rounded-xl border border-sky-200 bg-white p-3.5 space-y-2 max-h-56 overflow-y-auto">
+                <div className="rounded-xl border border-sky-200 bg-card p-3.5 space-y-2 max-h-56 overflow-y-auto">
                   <p className="text-xs font-bold text-sky-800 uppercase tracking-wider">
                     Nombres reconocidos por parecido ({resultado.nombresAproximados.length}) · revíselos
                   </p>
@@ -371,7 +371,7 @@ export function CargaMasivaDialog({ open, onOpenChange }: CargaMasivaDialogProps
 
               {/* Lista de Errores por fila */}
               {resultado.errores.length > 0 && (
-                <div className="rounded-xl border border-rose-200 bg-white p-3.5 space-y-2 max-h-56 overflow-y-auto">
+                <div className="rounded-xl border border-rose-200 bg-card p-3.5 space-y-2 max-h-56 overflow-y-auto">
                   <p className="text-xs font-bold text-rose-800 uppercase tracking-wider flex items-center gap-1.5">
                     <AlertTriangle className="size-3.5" />
                     Detalle de filas no importadas ({resultado.errores.length}):

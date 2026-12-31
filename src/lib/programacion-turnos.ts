@@ -6,7 +6,13 @@
 // crear/editar asistencia y la carga masiva.
 
 import { HORARIOS_DIURNOS, HORARIOS_NOCTURNOS, RANGO_HORARIO, esHorarioValidoParaTipoTurno } from '@/lib/horarios-turno'
-import { validarCatalogosTurno, validarConflictosDelDia, type TurnoDelDia } from '@/lib/reglas-turno'
+import {
+  motivoTrabajadorNoDisponible,
+  motivoVehiculoNoDisponible,
+  validarCatalogosTurno,
+  validarConflictosDelDia,
+  type TurnoDelDia,
+} from '@/lib/reglas-turno'
 
 // ── Periodo visible ─────────────────────────────────────────────────────────
 
@@ -150,6 +156,9 @@ export type TurnoNuevoProgramacion = {
   esTurnoExtra: boolean
 }
 
+/** Cambio de hora de un turno ya guardado (conserva su área, comentario y si es extra). */
+export type CambioHorarioProgramacion = { id: string; horario: string }
+
 export type TurnoExistenteProgramacion = TurnoDelDia & {
   id: string
   fecha: string
@@ -173,8 +182,19 @@ export type TurnoAPlanificar = TurnoNuevoProgramacion & {
   areaNombre: string
 }
 
+export type CambioAPlanificar = {
+  turno: TurnoExistenteProgramacion
+  horario: string
+  tipoTurno: 'DIURNO' | 'NOCTURNO'
+  /** true si pasa de día a noche o al revés (ocupa cupo en la otra jornada). */
+  cambiaJornada: boolean
+  /** Solo cuenta si cambia de jornada: si no, el turno conserva la marca que tenía. */
+  esCupoExtra: boolean
+}
+
 export type PlanProgramacion = {
   errores: ErrorProgramacion[]
+  cambiar: CambioAPlanificar[]
   crear: TurnoAPlanificar[]
   eliminar: TurnoExistenteProgramacion[]
   /** Turnos que se pidió eliminar pero ya no existían (otra persona los borró antes). */
@@ -182,12 +202,14 @@ export type PlanProgramacion = {
 }
 
 /**
- * Decide qué se crea y qué se elimina, y valida TODO antes de tocar la base de datos.
+ * Decide qué se crea, qué cambia de hora y qué se elimina, y valida TODO antes de tocar la base de datos.
  * `existentes` son los turnos de esas fechas de las personas y unidades involucradas
  * (incluidos los que se van a eliminar). Si hay un solo error, no se debe guardar nada.
  *
- * Orden: primero se quitan los turnos a eliminar (así un descanso libera el cupo) y
- * después se valida cada turno nuevo contra lo que ya hay y contra los nuevos anteriores.
+ * Orden: primero se quitan los turnos a eliminar (así un descanso libera el cupo), luego se
+ * validan los cambios de hora y después cada turno nuevo, contra lo que ya hay y lo anterior.
+ * Los turnos que cambian de hora se apartan todos antes de validarlos: así dos turnos pueden
+ * intercambiar su jornada (el de día pasa a noche y el de noche a día) en un solo guardado.
  * Turno extra: se valida igual que en el formulario individual (doble jornada solo si uno
  * de los dos es extra y los horarios no se traslapan).
  * Cupo lleno: si `permitirCupoExtra`, el turno se guarda marcado como "cupo extra"
@@ -195,6 +217,7 @@ export type PlanProgramacion = {
  */
 export function planificarProgramacion(datos: {
   crear: TurnoNuevoProgramacion[]
+  cambiar?: CambioHorarioProgramacion[]
   eliminarIds: string[]
   existentes: TurnoExistenteProgramacion[]
   trabajadores: Map<string, CatalogoTrabajador>
@@ -226,16 +249,83 @@ export function planificarProgramacion(datos: {
   }
   const idsEliminados = new Set(eliminar.map((t) => t.id))
 
-  // Turnos que quedan por día, para validar los nuevos contra ellos
+  // 2. Cambios de hora (si el turno también se elimina, gana la eliminación)
+  const porCambiar: Omit<CambioAPlanificar, 'esCupoExtra'>[] = []
+  for (const [id, horario] of new Map((datos.cambiar ?? []).map((c) => [c.id, c.horario]))) {
+    if (idsEliminados.has(id)) continue
+    const turno = porId.get(id)
+    if (!turno) {
+      errores.push({ clave: '', motivo: 'Uno de los turnos a los que les cambiaste la hora ya no existe. Actualiza la página.' })
+      continue
+    }
+    const tipoTurno = jornadaDeHorario(horario)
+    const clave = claveCelda(turno.vehiculoId ?? '', turno.asignadoId ?? '', turno.fecha)
+    const nombre = turno.asignadoNombre ?? 'este trabajador'
+    if (!tipoTurno) {
+      errores.push({ clave, motivo: `El horario elegido para ${nombre} no es válido.` })
+      continue
+    }
+    if (turno.fecha < datos.hoyIso) {
+      errores.push({ clave, motivo: `No se puede cambiar la hora del turno del ${turno.fecha} de ${nombre} porque la fecha ya pasó.` })
+      continue
+    }
+    if (horario !== turno.horario) porCambiar.push({ turno, horario, tipoTurno, cambiaJornada: tipoTurno !== turno.tipoTurno })
+  }
+  const idsPorCambiar = new Set(porCambiar.map((c) => c.turno.id))
+
+  // Turnos que quedan igual por día, para validar los cambios y los nuevos contra ellos
   const porDia = new Map<string, TurnoDelDia[]>()
   for (const t of datos.existentes) {
-    if (idsEliminados.has(t.id)) continue
+    if (idsEliminados.has(t.id) || idsPorCambiar.has(t.id)) continue
     const lista = porDia.get(t.fecha) ?? []
     lista.push(t)
     porDia.set(t.fecha, lista)
   }
 
-  // 2. Turnos nuevos, en orden estable (fecha, unidad, persona) para que los mensajes no cambien
+  // Primero los que siguen en su misma jornada: ya ocupaban ese lugar, así que conservan su cupo
+  const cambiar: CambioAPlanificar[] = []
+  porCambiar.sort((a, b) =>
+    Number(a.cambiaJornada) - Number(b.cambiaJornada) || a.turno.fecha.localeCompare(b.turno.fecha) || a.turno.id.localeCompare(b.turno.id),
+  )
+  for (const cambio of porCambiar) {
+    const { turno, horario, tipoTurno, cambiaJornada } = cambio
+    const clave = claveCelda(turno.vehiculoId ?? '', turno.asignadoId ?? '', turno.fecha)
+    const trabajador = datos.trabajadores.get(turno.asignadoId ?? '')
+    const vehiculo = datos.vehiculos.get(turno.vehiculoId ?? '')
+    if (!trabajador || !vehiculo) {
+      errores.push({ clave, motivo: 'El trabajador o la unidad de este turno ya no existen. Actualiza la página.' })
+      continue
+    }
+    const motivoCatalogo = motivoTrabajadorNoDisponible(trabajador) ?? motivoVehiculoNoDisponible(vehiculo)
+    if (motivoCatalogo) {
+      errores.push({ clave, motivo: motivoCatalogo })
+      continue
+    }
+    const propuesto = {
+      asignadoId: trabajador.id,
+      nombreTrabajador: trabajador.nombre,
+      vehiculoId: vehiculo.id,
+      codigoVehiculo: vehiculo.codigo,
+      cupoVehiculo: vehiculo.noPersonas,
+      tipoTurno,
+      horario,
+      esTurnoExtra: turno.esTurnoExtra,
+    }
+    const delDia = porDia.get(turno.fecha) ?? []
+    const sinCupo = validarConflictosDelDia({ ...propuesto, esCupoExtra: false }, delDia)
+    const conflicto = sinCupo && (datos.permitirCupoExtra || !cambiaJornada)
+      ? validarConflictosDelDia({ ...propuesto, esCupoExtra: true }, delDia)
+      : sinCupo
+    if (conflicto) {
+      errores.push({ clave, motivo: `${conflicto} (fecha ${turno.fecha})` })
+      continue
+    }
+    delDia.push({ asignadoId: trabajador.id, vehiculoId: vehiculo.id, tipoTurno, horario, esTurnoExtra: turno.esTurnoExtra })
+    porDia.set(turno.fecha, delDia)
+    cambiar.push({ ...cambio, esCupoExtra: Boolean(sinCupo) })
+  }
+
+  // 3. Turnos nuevos, en orden estable (fecha, unidad, persona) para que los mensajes no cambien
   const crear: TurnoAPlanificar[] = []
   const vistos = new Set<string>()
   const ordenados = [...datos.crear].sort((a, b) =>
@@ -310,7 +400,7 @@ export function planificarProgramacion(datos: {
     })
   }
 
-  return { errores, crear, eliminar, yaEliminados }
+  return { errores, cambiar, crear, eliminar, yaEliminados }
 }
 
 /** Patrón de rotación: N días trabaja, M descansa, empezando en `inicio` (índice del día). */

@@ -797,6 +797,109 @@ test('Programación por unidad: the save action is admin-only, validates input a
   assert.match(escrito.auditoria[0].comentario, /Turno extra/)
 })
 
+test('Programación por unidad: changing the hour of a saved shift reuses the rules and keeps the shift', async () => {
+  const p = harness().load('src/lib/programacion-turnos.ts')
+  const trabajadores = new Map(['w1', 'w2', 'w3'].map((id) => [id, { id, nombre: id, disponibilidad: 'Activo' }]))
+  trabajadores.set('w4', { id: 'w4', nombre: 'w4', disponibilidad: 'Vacaciones' })
+  const vehiculos = new Map([['v1', { id: 'v1', codigo: 'A-115', estado: 'DISPONIBLE', noPersonas: 1 }]])
+  const turno = (id, asignadoId, horario, extra = {}) => ({ id, asignadoId, vehiculoId: 'v1', fecha: '2027-01-05', tipoTurno: p.jornadaDeHorario(horario), horario, esTurnoExtra: false, asignadoNombre: asignadoId, areaNombre: 'Escuintla', vehiculoCodigo: 'A-115', comentario: null, ...extra })
+  const plan = (existentes, cambiar, opciones = {}) => p.planificarProgramacion({
+    crear: [], cambiar, eliminarIds: [], existentes, trabajadores, vehiculos, areas: new Map(), permitirCupoExtra: false, hoyIso: '2027-01-01', ...opciones,
+  })
+  const a = turno('a', 'w1', 'DIURNO_08_20')
+
+  // De día a noche
+  let r = plan([a], [{ id: 'a', horario: 'NOCTURNO_21_09' }])
+  assert.equal(r.errores.length, 0)
+  assert.equal(`${r.cambiar[0].tipoTurno}/${r.cambiar[0].cambiaJornada}/${r.cambiar[0].esCupoExtra}`, 'NOCTURNO/true/false')
+  // La misma hora no es un cambio; si además se elimina, gana la eliminación
+  assert.equal(plan([a], [{ id: 'a', horario: 'DIURNO_08_20' }]).cambiar.length, 0)
+  r = plan([a], [{ id: 'a', horario: 'NOCTURNO_21_09' }], { eliminarIds: ['a'] })
+  assert.equal(`${r.cambiar.length}/${r.eliminar.length}`, '0/1')
+  // Fecha pasada, turno que ya no existe y personal no activo
+  assert.match(plan([a], [{ id: 'a', horario: 'NOCTURNO_21_09' }], { hoyIso: '2027-01-06' }).errores[0].motivo, /ya pasó/)
+  assert.match(plan([], [{ id: 'a', horario: 'NOCTURNO_21_09' }]).errores[0].motivo, /ya no existe/)
+  assert.match(plan([turno('d', 'w4', 'DIURNO_08_20')], [{ id: 'd', horario: 'DIURNO_07_19' }]).errores[0].motivo, /Vacaciones/)
+
+  // Cupo: la noche está llena; con cupo extra autorizado se permite y queda marcado
+  const noche = turno('b', 'w2', 'NOCTURNO_20_08')
+  assert.match(plan([a, noche], [{ id: 'a', horario: 'NOCTURNO_21_09' }]).errores[0].motivo, /capacidad máxima/)
+  assert.equal(plan([a, noche], [{ id: 'a', horario: 'NOCTURNO_21_09' }], { permitirCupoExtra: true }).cambiar[0].esCupoExtra, true)
+  // En la misma jornada ya ocupaba su lugar: no vuelve a pedir cupo aunque la unidad esté pasada
+  assert.equal(plan([a, turno('c', 'w3', 'DIURNO_07_19')], [{ id: 'a', horario: 'DIURNO_07_19' }]).errores.length, 0)
+  // Dos personas intercambian día y noche en el mismo guardado
+  assert.equal(plan([a, noche], [{ id: 'a', horario: 'NOCTURNO_20_08' }, { id: 'b', horario: 'DIURNO_08_20' }]).errores.length, 0)
+
+  // Doble jornada: no puede traslaparse ni caer en la jornada de su otro turno; sí intercambiarse
+  const dia = turno('a', 'w1', 'DIURNO_07_19')
+  const extra = turno('e', 'w1', 'NOCTURNO_19_07', { esTurnoExtra: true })
+  assert.match(plan([dia, extra], [{ id: 'a', horario: 'DIURNO_08_20' }]).errores[0].motivo, /se traslapa/)
+  assert.match(plan([dia, extra], [{ id: 'a', horario: 'NOCTURNO_21_09' }]).errores[0].motivo, /ya tiene un turno nocturno/)
+  r = plan([dia, extra], [{ id: 'a', horario: 'NOCTURNO_19_07' }, { id: 'e', horario: 'DIURNO_07_19' }])
+  assert.equal(r.errores.length, 0)
+  assert.equal(r.cambiar.length, 2)
+
+  // Al guardar: se edita el mismo turno (no se borra ni se crea) y queda una edición en la auditoría
+  const ops = []
+  const guardado = { ...a, fecha: new Date('2099-01-05T12:00:00Z'), comentario: 'Nota' }
+  const auditoria = []
+  const tx = {
+    $executeRaw: async () => 1,
+    turnoDiario: {
+      findMany: async () => [guardado],
+      updateMany: async (args) => ops.push(['soltar', args.where.id.in.join(), args.data.asignadoId]),
+      update: async (args) => ops.push(['editar', args.where.id, args.data]),
+    },
+    snapshotTurno: { createMany: async (args) => auditoria.push(...args.data) },
+  }
+  const { load } = harness({ models: {
+    $transaction: async (fn) => fn(tx),
+    trabajador: { findMany: async (args) => [...trabajadores.values()].filter((t) => args.where.id.in.includes(t.id)) },
+    vehiculo: { findMany: async (args) => [...vehiculos.values()].filter((v) => args.where.id.in.includes(v.id)) },
+    area: { findMany: async () => [] },
+    turnoDiario: { findMany: async () => [guardado] },
+  } })
+  const { guardarProgramacion } = load('src/app/tableros/programacion/actions.ts')
+  for (const cambiar of ['x', [null], [{ id: 'a' }], [{ id: 'a', horario: 'INVENTADO' }]]) {
+    assert.match((await guardarProgramacion({ crear: [], cambiar, eliminarIds: [] })).mensaje, /no son válidos/)
+  }
+  r = await guardarProgramacion({ crear: [], cambiar: [{ id: 'a', horario: 'NOCTURNO_21_09' }], eliminarIds: [] })
+  assert.equal(r.ok, true)
+  assert.match(r.mensaje, /1 turno con hora nueva/)
+  assert.equal(JSON.stringify(ops), JSON.stringify([
+    ['soltar', 'a', null],
+    ['editar', 'a', { horario: 'NOCTURNO_21_09', tipoTurno: 'NOCTURNO', asignadoId: 'w1', esCupoExtra: false }],
+  ]))
+  assert.equal(`${auditoria.length}/${auditoria[0].accion}/${auditoria[0].hora}`, '1/EDICION/NOCTURNO_21_09')
+  assert.match(auditoria[0].comentario, /Antes 08:00 – 20:00, ahora 21:00 – 09:00 · Nota/)
+
+  // En la misma jornada solo cambia la hora
+  ops.length = 0
+  await guardarProgramacion({ crear: [], cambiar: [{ id: 'a', horario: 'DIURNO_07_19' }], eliminarIds: [] })
+  assert.equal(JSON.stringify(ops), JSON.stringify([['editar', 'a', { horario: 'DIURNO_07_19' }]]))
+})
+
+test('Tema claro/oscuro: la preferencia se lee de una cookie duradera y se renueva al abrir una página', async () => {
+  const t = harness().load('src/lib/tema.ts')
+  assert.equal([undefined, '', 'claro', 'oscuro', 'x"; hack'].map(t.leerTema).join(), 'claro,claro,claro,oscuro,claro')
+  assert.equal(t.textoCookieTema('oscuro', true), 'fte-tema=oscuro; path=/; max-age=34560000; samesite=lax; secure')
+  assert.doesNotMatch(t.textoCookieTema('claro', false), /secure/)
+
+  // El proxy la renueva solo cuando se abre una página completa, no en peticiones de fondo
+  const puestas = []
+  const codigo = ts.transpileModule(readFileSync(resolve('src/proxy.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const exports = {}
+  runInNewContext(codigo, { exports, require: (n) => (n === '@/lib/tema' ? t : n === '@/utils/supabase/middleware' ? { updateSession: async () => ({ cookies: { set: (...a) => puestas.push(a) } }) } : {}) })
+  const pedir = (valor, destino) => exports.proxy({
+    cookies: { get: () => (valor ? { value: valor } : undefined) }, headers: new Headers({ 'sec-fetch-dest': destino }), nextUrl: { protocol: 'https:' },
+  })
+  await pedir('oscuro', 'empty')
+  await pedir(undefined, 'document')
+  assert.equal(puestas.length, 0)
+  await pedir('oscuro', 'document')
+  assert.equal(`${puestas[0][0]}=${puestas[0][1]} ${puestas[0][2].maxAge} ${puestas[0][2].secure}`, 'fte-tema=oscuro 34560000 true')
+})
+
 test('Horas extra sueltas: duration, daily cap, date window and overlap with shifts', async () => {
   const { load } = harness()
   const h = load('src/lib/horas-extra.ts')

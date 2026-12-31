@@ -91,6 +91,12 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* Azules de la marca para títulos, enlaces/íconos y botones sólidos */
+  --marca-titulo: #002b49;
+  --marca-enlace: #004884;
+  --marca-solido: #002b49;
+  --marca-solido-hover: #001d32;
+  --verde-ok: #2E7D32;
 }
 
 .dark {
@@ -125,6 +131,88 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* Modo oscuro: azul noche de la marca en lugar del gris neutro de arriba.
+   Lo usan el panel (dashboard.css añade lo suyo), el login y el cambio de contraseña. */
+.dark {
+  color-scheme: dark;
+  --background: #0F1722;
+  --foreground: #E4EAF1;
+  --card: #172231;
+  --card-foreground: #E4EAF1;
+  --popover: #1B2838;
+  --popover-foreground: #E4EAF1;
+  --primary: #8FBBEB;
+  --primary-foreground: #0B1B2E;
+  --secondary: #1D3048;
+  --secondary-foreground: #DCE9F7;
+  --muted: #1F2C3D;
+  --muted-foreground: #A3B1C0;
+  --accent: #22364F;
+  --accent-foreground: #DCE9F7;
+  --destructive: #F28B8B;
+  --border: #2C3B4F;
+  --input: #3A4C63;
+  --ring: #8FBBEB;
+  --marca-titulo: #E4EEF8;
+  --marca-enlace: #8FBBEB;
+  --marca-solido: #2A5F96;
+  --marca-solido-hover: #336FAE;
+  --verde-ok: #7CCB83;
+
+  /* Tonos de Tailwind invertidos: los claros (50–300, fondos y bordes) se oscurecen y los
+     oscuros (600–950, textos) se aclaran. Así bg-amber-50 o text-slate-600 funcionan en los
+     dos temas sin escribir una versión «dark:» de cada uno. No sirven como fondo sólido con
+     texto blanco (bg-emerald-700): para eso, un color fijo. */
+  --color-slate-50: #1B2838;
+  --color-slate-100: #213044;
+  --color-slate-200: #2E3F55;
+  --color-slate-300: #56697F;
+  --color-slate-400: #8C9CAE;
+  --color-slate-500: #A3B1C0;
+  --color-slate-600: #B7C3CF;
+  --color-slate-700: #CBD5E0;
+  --color-slate-800: #DDE5ED;
+  --color-slate-900: #EEF3F8;
+  --color-sky-50: #14293D;
+  --color-sky-100: #1A3550;
+  --color-sky-200: #25496B;
+  --color-sky-300: #3A6A96;
+  --color-sky-700: #8CC8F5;
+  --color-sky-800: #A5D4F8;
+  --color-sky-900: #C4E3FB;
+  --color-blue-300: #3D5F96;
+  --color-blue-800: #A9C8FA;
+  --color-amber-50: #33270F;
+  --color-amber-100: #3F3013;
+  --color-amber-200: #5C4518;
+  --color-amber-300: #7A5C1F;
+  --color-amber-600: #F0B34A;
+  --color-amber-700: #F2BF68;
+  --color-amber-800: #F5CE85;
+  --color-amber-900: #F8DBA6;
+  --color-amber-950: #FBE8C6;
+  --color-emerald-50: #12291F;
+  --color-emerald-100: #173527;
+  --color-emerald-200: #22503A;
+  --color-emerald-300: #2F6E50;
+  --color-emerald-600: #4FC892;
+  --color-emerald-700: #6AD3A3;
+  --color-emerald-800: #8CDFB8;
+  --color-emerald-950: #CFF3E1;
+  --color-rose-50: #351A21;
+  --color-rose-100: #43212A;
+  --color-rose-200: #5E2C38;
+  --color-rose-300: #7E3A4A;
+  --color-rose-600: #F58A9D;
+  --color-rose-700: #F79DAD;
+  --color-rose-800: #F9B4C0;
+  --color-red-50: #351A1B;
+  --color-red-200: #5E2C2E;
+  --color-red-600: #F28B8B;
+  --color-red-700: #F5A3A3;
+  --color-red-800: #F8BABA;
 }
 
 @layer base {

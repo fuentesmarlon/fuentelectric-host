@@ -28,7 +28,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           <Toast.Root key={notice.id} className={`${theme} dashboard-toast`} onOpenChange={open => {
             if (!open) setToasts(previous => previous.filter(item => item.id !== notice.id))
           }}>
-            <CheckCircle2 className="size-5 shrink-0 text-[#2E7D32]" />
+            <CheckCircle2 className="size-5 shrink-0 text-(--verde-ok)" />
             <Toast.Title className="flex-1 text-sm font-medium">{notice.message}</Toast.Title>
             <Toast.Close asChild><Button variant="ghost" size="icon" aria-label="Cerrar notificación"><X className="size-4" /></Button></Toast.Close>
           </Toast.Root>

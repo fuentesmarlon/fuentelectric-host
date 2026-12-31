@@ -193,7 +193,7 @@ export default function HistorialClient({ snapshots, resumen, filtro, paginacion
           <>
             <Button
               asChild
-              className="bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
+              className="bg-[#007a55] hover:bg-[#006045] text-white shadow-xs"
             >
               <a href={`/api/historial/excel${exportQuery}`}>
                 <FileSpreadsheet className="size-4" />
@@ -202,7 +202,7 @@ export default function HistorialClient({ snapshots, resumen, filtro, paginacion
             </Button>
             <Button
               asChild
-              className="bg-[#002b49] hover:bg-[#001d32] text-white shadow-xs"
+              className="bg-(--marca-solido) hover:bg-(--marca-solido-hover) text-white shadow-xs"
             >
               <a href={`/api/historial/pdf${exportQuery}`}>
                 <FileDown className="size-4" />
@@ -218,7 +218,7 @@ export default function HistorialClient({ snapshots, resumen, filtro, paginacion
         <CardContent className="pt-5 space-y-5">
           {/* Selector de Tipo de Reporte */}
           <div className="space-y-2">
-            <Label className="text-sm font-semibold text-[#002b49]">
+            <Label className="text-sm font-semibold text-(--marca-titulo)">
               1. Formato de contenido a exportar
             </Label>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
@@ -232,13 +232,13 @@ export default function HistorialClient({ snapshots, resumen, filtro, paginacion
                     onClick={() => setTipoReporte(op.id)}
                     className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-all cursor-pointer ${
                       activo
-                        ? 'border-[#004884] bg-[#eff6ff] shadow-xs ring-1 ring-[#004884]/25'
+                        ? 'border-(--marca-enlace) bg-[#eff6ff] dark:bg-accent shadow-xs ring-1 ring-(--marca-enlace)/25'
                         : 'border-border bg-background hover:bg-muted/50'
                     }`}
                   >
                     <span
                       className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg ${
-                        activo ? 'bg-[#002b49] text-white' : 'bg-muted text-muted-foreground'
+                        activo ? 'bg-(--marca-solido) text-white' : 'bg-muted text-muted-foreground'
                       }`}
                     >
                       <Icono className="size-4" />
@@ -260,8 +260,8 @@ export default function HistorialClient({ snapshots, resumen, filtro, paginacion
           {/* Selector de Rango de Fechas */}
           <div className="space-y-3 border-t border-border/70 pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label className="text-sm font-semibold text-[#002b49] flex items-center gap-1.5">
-                <Calendar className="size-4 text-[#004884]" />
+              <Label className="text-sm font-semibold text-(--marca-titulo) flex items-center gap-1.5">
+                <Calendar className="size-4 text-(--marca-enlace)" />
                 2. Periodo o quincena a exportar
               </Label>
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
