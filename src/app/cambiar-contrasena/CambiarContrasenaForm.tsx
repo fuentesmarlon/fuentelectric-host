@@ -7,7 +7,7 @@ import { LARGO_MINIMO_CONTRASENA } from '@/lib/roles'
 import { cambiarContrasena } from './actions'
 
 const ESTILO_CAMPO =
-  'h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#004884] focus:outline-none focus:ring-4 focus:ring-sky-100/70 transition-all shadow-xs disabled:opacity-60'
+  'h-11 w-full rounded-xl border border-slate-200 bg-card pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-(--marca-enlace) focus:outline-none focus:ring-4 focus:ring-sky-100/70 transition-all shadow-xs disabled:opacity-60'
 
 // Cada campo tiene su propio ojo, igual que en la pantalla de inicio de sesión
 function CampoContrasena({
@@ -78,7 +78,7 @@ export function CambiarContrasenaForm({ email }: { email: string }) {
 
       {/* Salida por si no quiere hacerlo ahora: la próxima vez que entre se le volverá a pedir */}
       <form action={logout}>
-        <button type="submit" className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 transition-all hover:border-slate-300 hover:bg-slate-50">
+        <button type="submit" className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-card px-4 text-sm font-semibold text-slate-600 transition-all hover:border-slate-300 hover:bg-slate-50">
           <LogOut className="size-4" />
           Cerrar sesión
         </button>

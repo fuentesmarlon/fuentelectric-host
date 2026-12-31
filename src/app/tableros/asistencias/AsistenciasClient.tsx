@@ -296,7 +296,7 @@ export default function AsistenciasClient({ turnos, trabajadores, vehiculos, are
                   type="button"
                   size="sm"
                   onClick={() => setCargaMasivaAbierta(true)}
-                  className="h-8 gap-1.5 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
+                  className="h-8 gap-1.5 text-xs font-semibold bg-[#007a55] hover:bg-[#006045] text-white shadow-xs"
                 >
                   <FileSpreadsheet className="size-3.5" />
                   Carga Masiva (Excel)
@@ -319,7 +319,7 @@ export default function AsistenciasClient({ turnos, trabajadores, vehiculos, are
                   className="h-8 gap-1.5 text-xs font-semibold"
                 >
                   <a href={`/api/historial/pdf${exportProgramacionQuery}`}>
-                    <FileDown className="size-3.5 text-[#004884]" />
+                    <FileDown className="size-3.5 text-(--marca-enlace)" />
                     Exportar PDF
                   </a>
                 </Button>
@@ -332,7 +332,7 @@ export default function AsistenciasClient({ turnos, trabajadores, vehiculos, are
                 size="sm"
                 variant={vista === 'CALENDARIO' ? 'default' : 'ghost'}
                 onClick={() => setVista('CALENDARIO')}
-                className={`h-8 gap-1.5 text-xs font-semibold ${vista === 'CALENDARIO' ? 'bg-[#002b49] text-white hover:bg-[#001d32]' : 'text-muted-foreground'}`}
+                className={`h-8 gap-1.5 text-xs font-semibold ${vista === 'CALENDARIO' ? 'bg-(--marca-solido) text-white hover:bg-(--marca-solido-hover)' : 'text-muted-foreground'}`}
               >
                 <CalendarDays className="size-3.5" />
                 Vista Calendario
@@ -342,7 +342,7 @@ export default function AsistenciasClient({ turnos, trabajadores, vehiculos, are
                 size="sm"
                 variant={vista === 'TABLA' ? 'default' : 'ghost'}
                 onClick={() => setVista('TABLA')}
-                className={`h-8 gap-1.5 text-xs font-semibold ${vista === 'TABLA' ? 'bg-[#002b49] text-white hover:bg-[#001d32]' : 'text-muted-foreground'}`}
+                className={`h-8 gap-1.5 text-xs font-semibold ${vista === 'TABLA' ? 'bg-(--marca-solido) text-white hover:bg-(--marca-solido-hover)' : 'text-muted-foreground'}`}
               >
                 <List className="size-3.5" />
                 Vista Tabla

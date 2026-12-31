@@ -8,7 +8,7 @@ export function AvisoEntorno() {
 
   const color =
     entorno === 'staging'
-      ? 'bg-amber-400 text-amber-950 ring-amber-600/40'
+      ? 'bg-amber-400 text-[#461901] ring-amber-600/40'
       : 'bg-sky-500 text-white ring-sky-700/40'
 
   return (

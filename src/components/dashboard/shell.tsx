@@ -1,12 +1,13 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useState, type ReactNode } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Popover, Tooltip } from 'radix-ui'
-import { Bell, CalendarDays, CalendarRange, CheckCircle2, Timer, ChevronDown, ChevronsLeft, ChevronsRight, History, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, Truck, Users } from 'lucide-react'
+import { Bell, CalendarDays, CalendarRange, CheckCircle2, Timer, ChevronDown, ChevronsLeft, ChevronsRight, History, KeyRound, LayoutDashboard, LogOut, MapPin, Menu, Moon, Sun, Truck, Users } from 'lucide-react'
 import { ETIQUETA_ROL, esAdministrador, esSuperadmin, type Rol } from '@/lib/roles'
+import { textoCookieTema, type Tema } from '@/lib/tema'
 import { logout } from '@/app/tableros/actions'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './ui'
@@ -26,7 +27,7 @@ const navItems = [
   { href: '/tableros/cuentas', label: 'Cuentas de acceso', icon: KeyRound, acceso: 'superadmin' },
 ] as const
 
-type ShellProps = { children: ReactNode; role: Rol; name: string; email: string; fontClass: string }
+type ShellProps = { children: ReactNode; role: Rol; name: string; email: string; fontClass: string; tema: Tema }
 
 export function DashboardShell(props: ShellProps) {
   return (
@@ -36,11 +37,25 @@ export function DashboardShell(props: ShellProps) {
   )
 }
 
-function ShellContent({ children, role, name, email }: ShellProps) {
+function ShellContent({ children, role, name, email, tema: temaInicial }: ShellProps) {
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const theme = useDashboardTheme()
+  // Modo claro u oscuro: llega ya leído de la cookie y al cambiarlo se guarda en ella (lib/tema.ts)
+  const [tema, setTema] = useState(temaInicial)
+  const oscuro = tema === 'oscuro'
+  const textoTema = oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'
+  function cambiarTema() {
+    const nuevo: Tema = oscuro ? 'claro' : 'oscuro'
+    document.cookie = textoCookieTema(nuevo, window.location.protocol === 'https:')
+    setTema(nuevo)
+  }
+  // Los diálogos y menús se dibujan fuera de este componente: toman el tema de <html>
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('dark', oscuro)
+    return () => document.documentElement.classList.remove('dark')
+  }, [oscuro])
   const { notices } = useDashboardFeedback()
   const [seenNoticeId, setSeenNoticeId] = useState(0)
   const unread = notices.filter(notice => notice.id > seenNoticeId).length
@@ -83,12 +98,12 @@ function ShellContent({ children, role, name, email }: ShellProps) {
 
   return (
     <Tooltip.Provider delayDuration={150}>
-      <div lang="es" className={`${theme} dashboard-shell relative flex h-dvh overflow-hidden bg-background text-foreground`}>
+      <div lang="es" className={`${theme} ${oscuro ? 'dark' : ''} dashboard-shell relative flex h-dvh overflow-hidden bg-background text-foreground`}>
         {/* Enlace de accesibilidad: primer elemento con Tab, salta el menú. Estilo en dashboard.css */}
         <a href="#dashboard-content" className="dashboard-skip-link">Ir al contenido</a>
         <aside className={`dashboard-sidebar hidden shrink-0 text-white transition-[width] duration-200 md:block ${collapsed ? 'w-[76px]' : 'w-[248px]'}`}>{navigation(collapsed)}</aside>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-white px-4 lg:px-7">
+          <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 lg:px-7">
             <div className="flex min-w-0 items-center gap-3">
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger asChild><Button variant="ghost" size="icon" className="md:hidden" aria-label="Abrir menú"><Menu className="size-5" /></Button></SheetTrigger>
@@ -100,11 +115,14 @@ function ShellContent({ children, role, name, email }: ShellProps) {
               <div className="min-w-0"><p className="truncate text-sm font-semibold text-primary">{current?.label ?? 'Portal operativo'}</p><p className="hidden text-xs text-muted-foreground sm:block">Fuentelectric · Control de asistencias</p></div>
             </div>
             <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+              <Button type="button" variant="ghost" size="icon" onClick={cambiarTema} aria-label={textoTema} title={textoTema}>
+                {oscuro ? <Sun className="size-5 text-muted-foreground" aria-hidden="true" /> : <Moon className="size-5 text-muted-foreground" aria-hidden="true" />}
+              </Button>
               <Popover.Root onOpenChange={open => { if (open) setSeenNoticeId(notices[0]?.id ?? 0) }}>
-                <Popover.Trigger asChild><Button variant="ghost" size="icon" className="relative" aria-label={`Notificaciones${unread ? `: ${unread} nuevas` : ''}`}><Bell className="size-5 text-muted-foreground" />{unread > 0 && <span className="absolute top-1 right-1 size-2 rounded-full bg-[#F2E500] ring-2 ring-white" />}</Button></Popover.Trigger>
+                <Popover.Trigger asChild><Button variant="ghost" size="icon" className="relative" aria-label={`Notificaciones${unread ? `: ${unread} nuevas` : ''}`}><Bell className="size-5 text-muted-foreground" />{unread > 0 && <span className="absolute top-1 right-1 size-2 rounded-full bg-[#F2E500] ring-2 ring-card" />}</Button></Popover.Trigger>
                 <Popover.Portal><Popover.Content align="end" sideOffset={12} className={`${theme} dashboard-popover w-80`}>
                   <p className="border-b border-border px-4 py-3 text-sm font-semibold">Actividad de esta sesión</p>
-                  {notices.length ? <ul className="max-h-72 overflow-y-auto">{notices.map(notice => <li key={notice.id} className="flex gap-2.5 border-b border-border/60 p-4 text-sm last:border-0"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#2E7D32]" />{notice.message}</li>)}</ul> : <div className="px-4 py-6 text-center"><Bell className="mx-auto mb-2 size-6 text-muted-foreground/60" /><p className="text-sm font-medium">Sin actividad reciente</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Aquí aparecerán las confirmaciones de los cambios que realices durante esta sesión.</p></div>}
+                  {notices.length ? <ul className="max-h-72 overflow-y-auto">{notices.map(notice => <li key={notice.id} className="flex gap-2.5 border-b border-border/60 p-4 text-sm last:border-0"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-(--verde-ok)" />{notice.message}</li>)}</ul> : <div className="px-4 py-6 text-center"><Bell className="mx-auto mb-2 size-6 text-muted-foreground/60" /><p className="text-sm font-medium">Sin actividad reciente</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Aquí aparecerán las confirmaciones de los cambios que realices durante esta sesión.</p></div>}
                 </Popover.Content></Popover.Portal>
               </Popover.Root>
               <span className="h-8 border-l border-border" />

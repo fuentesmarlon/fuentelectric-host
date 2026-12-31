@@ -126,7 +126,7 @@ export function FiltrosAvanzados({
   }
 
   return (
-    <div className="rounded-xl border border-border bg-white p-3.5 shadow-xs space-y-3">
+    <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs space-y-3">
       {/* Barra principal de búsqueda rápida y botón de expandir */}
       <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
         <div className="relative flex-1">
@@ -156,7 +156,7 @@ export function FiltrosAvanzados({
             size="sm"
             onClick={() => setExpandido(!expandido)}
             className={`h-9 gap-1.5 text-xs font-semibold ${
-              expandido ? 'bg-[#002b49] text-white' : ''
+              expandido ? 'bg-(--marca-solido) text-white' : ''
             }`}
           >
             <Filter className="size-3.5" />
@@ -191,7 +191,7 @@ export function FiltrosAvanzados({
           <div className="space-y-1.5 sm:col-span-2">
             <Label className="text-xs font-semibold flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <Calendar className="size-3 text-[#004884]" />
+                <Calendar className="size-3 text-(--marca-enlace)" />
                 Rango de Fechas
               </span>
               <span className="flex items-center gap-1 text-[11px] font-normal">
@@ -241,7 +241,7 @@ export function FiltrosAvanzados({
           {/* Filtro Trabajador */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold flex items-center gap-1.5">
-              <Users className="size-3 text-[#004884]" />
+              <Users className="size-3 text-(--marca-enlace)" />
               Trabajador
             </Label>
             <Select
@@ -265,7 +265,7 @@ export function FiltrosAvanzados({
           {/* Filtro Vehículo */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold flex items-center gap-1.5">
-              <Truck className="size-3 text-[#004884]" />
+              <Truck className="size-3 text-(--marca-enlace)" />
               Vehículo
             </Label>
             <Select
@@ -289,7 +289,7 @@ export function FiltrosAvanzados({
           {/* Filtro Área */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold flex items-center gap-1.5">
-              <MapPin className="size-3 text-[#004884]" />
+              <MapPin className="size-3 text-(--marca-enlace)" />
               Área Operativa
             </Label>
             <Select
@@ -331,7 +331,7 @@ export function FiltrosAvanzados({
           {/* Filtro Horario Base */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold flex items-center gap-1.5">
-              <Clock className="size-3 text-[#004884]" />
+              <Clock className="size-3 text-(--marca-enlace)" />
               Horario Base
             </Label>
             <Select
@@ -382,7 +382,7 @@ export function FiltrosAvanzados({
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-medium text-slate-700">
-            Mostrando <strong className="text-[#002b49] font-bold">{totalFiltrados}</strong> de {totalOriginal} turnos
+            Mostrando <strong className="text-(--marca-titulo) font-bold">{totalFiltrados}</strong> de {totalOriginal} turnos
           </span>
 
           {/* Chips individuales que se pueden remover */}

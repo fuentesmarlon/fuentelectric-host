@@ -165,7 +165,7 @@ export function FichaVehiculoDialog({ vehiculo, hoyIso }: {
         </DialogHeader>
 
         {(seguro === 'VENCIDO' || seguro === 'POR_VENCER') && (
-          <p role="status" className={`flex items-start gap-2 rounded-md border px-3 py-2 text-sm ${seguro === 'VENCIDO' ? 'border-destructive/30 bg-destructive/5 text-destructive' : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'}`}>
+          <p role="status" className={`flex items-start gap-2 rounded-md border px-3 py-2 text-sm ${seguro === 'VENCIDO' ? 'border-destructive/30 bg-destructive/5 text-destructive' : 'border-amber-500/40 bg-amber-500/10 text-amber-800'}`}>
             <AlertTriangle className="size-4 mt-0.5 shrink-0" aria-hidden="true" />
             {seguro === 'VENCIDO'
               ? `El seguro venció el ${formatearIsoCorto(ficha!.vencimientoSeguro)}.`

@@ -239,7 +239,7 @@ export function TrabajadorCombobox({
       {abierto && (
         <div
           role="listbox"
-          className="absolute left-0 right-0 z-50 mt-1 max-h-60 overflow-y-auto rounded-lg border border-border bg-white p-1 shadow-lg"
+          className="absolute left-0 right-0 z-50 mt-1 max-h-60 overflow-y-auto rounded-lg border border-border bg-card p-1 shadow-lg"
         >
           {filtrados.length === 0 ? (
             <div className="px-3 py-3 text-center text-xs text-muted-foreground">
@@ -263,7 +263,7 @@ export function TrabajadorCombobox({
                   }}
                   className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors ${
                     seleccionado
-                      ? 'bg-[#EAF2FA] font-semibold text-[#0B213D]'
+                      ? 'bg-accent font-semibold text-accent-foreground'
                       : resaltado
                         ? 'bg-muted/70 text-foreground'
                         : 'text-foreground hover:bg-muted/50'
@@ -278,7 +278,7 @@ export function TrabajadorCombobox({
                     {t.puesto && (
                       <span className="text-[11px] text-muted-foreground">{t.puesto}</span>
                     )}
-                    {seleccionado && <Check className="size-3.5 text-[#004884]" />}
+                    {seleccionado && <Check className="size-3.5 text-(--marca-enlace)" />}
                   </span>
                 </button>
               )

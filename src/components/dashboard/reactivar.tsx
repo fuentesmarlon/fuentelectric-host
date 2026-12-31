@@ -35,7 +35,7 @@ export function BotonReactivar({
         className={
           error
             ? 'text-destructive hover:text-destructive hover:bg-destructive/10'
-            : 'text-[#2E7D32] hover:text-[#2E7D32] hover:bg-[#2E7D32]/10'
+            : 'text-(--verde-ok) hover:text-(--verde-ok) hover:bg-(--verde-ok)/10'
         }
       >
         {isPending ? (
